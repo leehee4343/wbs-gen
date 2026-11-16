@@ -2831,7 +2831,9 @@
       const initId = /^\d+$/.test(rawInitId || '') ? rawInitId : null;
       const savedProjId = localStorage.getItem(GEN_PROJECT_KEY);
 
-      if (savedProjId) {
+      // 마지막으로 선택한 프로젝트(localStorage)를 열고, 없으면 첫 프로젝트 자동 로드
+      function loadSavedProject() {
+        if (!savedProjId) { tryAutoLoadFirstProject(initId); return; }
         const load = client
           ? client.from('wbs_gen_projects').select('*').eq('id', Number(savedProjId)).maybeSingle()
               .then(({ data, error }) => {
@@ -2846,13 +2848,14 @@
         load.then(proj => afterProjectLoaded(proj, initId))
           .catch(e => {
             if (e && e.notFound) localStorage.removeItem(GEN_PROJECT_KEY);
-            // localStorage의 프로젝트가 없어진 경우 → ?id= 역추적 또는 첫 프로젝트 자동 로드
-            tryLoadByAnalysisId(initId, () => tryAutoLoadFirstProject(initId));
+            tryAutoLoadFirstProject(initId);
           });
-      } else {
-        // 새 브라우저/미선택: ?id= 역추적 → 없으면 첫 프로젝트 자동 로드
-        tryLoadByAnalysisId(initId, () => tryAutoLoadFirstProject(initId));
       }
+
+      // 공유 링크(?id=)가 있으면 그 결과의 프로젝트를 먼저 엶 — 마지막 선택 프로젝트가 달라도 링크가 열리게(DF-033)
+      // ?id=가 없거나 결과를 찾지 못하면 마지막 선택 프로젝트 → 첫 프로젝트 순으로 엶
+      if (initId) tryLoadByAnalysisId(initId, loadSavedProject);
+      else loadSavedProject();
     }).catch(() => {
       goToStart();
     });
