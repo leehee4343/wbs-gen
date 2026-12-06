@@ -1029,29 +1029,38 @@
     // 메일 제목·인사말에 쓰는 담당자 정보 — 한 곳에서 바꾸도록 모음(IR-09)
     const MAIL_OWNER = { name: '이희성', title: '이사', email: 'leehee4343@gmail.com' };
     const MAIL_DEFAULT_SUBJECT = `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다. (차주 주간보고서 작성요청의 건)`;
-    const MAIL_HEADER_NOTICE =
-      `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다.\n` +
-      '금주 한 일과 차주 할일, 그리고 지연 업무에 대해서 안내드립니다.\n\n' +
-      '해당 일정을 확인하신 후 파트(PM/기획, 개발, UI/UX) 차주 수요일까지 주간보고에 넣을 내용을 메일로 제출 부탁드립니다.\n\n' +
-      `메일 주소 : ${MAIL_OWNER.name}  ${MAIL_OWNER.email}\n\n` +
-      '-'.repeat(95) + '\n' +
-      '1. 금주 진행 업무 : 금주(월~금) 진행한 업무 내역(자유 기재)\n' +
-      '2. 차주 진행 업무 : 차주(월~금)에 진행할 업무 내역(자유 기재)\n' +
-      '3. 일정계획의 업무별 진도율 : 비율로 표시(예 : 시스템인프라 분석(80%))\n' +
-      '4. 지연 업무 및 사유 : 일정계획 대비 달성하지 못한 업무 목록 나열 + 캐치업 방안\n' +
-      '5. 요청 및 이슈사항 : 주관기관 담당자에게 보고해야 할 요청 및 이슈사항(자유 기재)\n' +
-      '-'.repeat(95) + '\n' +
-      '차주에 해야할 업무를 파트별로 일정을 보고 확인하셔야 하나,\n' +
-      '확인 차원에서 본 메일은 매주 금요일에 발송드리겠습니다.\n\n' +
-      '항상 감사드립니다.\n\n';
-
-    function setMailBodyWithNotice(editor, bodyText, toastMsg) {
-      editor.setContents({
-        ops: [
-          { insert: MAIL_HEADER_NOTICE, attributes: { bold: true } },
-          { insert: bodyText }
-        ]
+    function setMailBodyWithNotice(editor, bodyText, analysisId, toastMsg) {
+      const dashboardUrl = analysisId
+        ? `https://leehee4343.github.io/wbs-gen/?id=${encodeURIComponent(analysisId)}#dashboard`
+        : '저장 후 공유 링크를 확인해 주세요.';
+      const ops = [
+        { insert: `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다.\n금주 한 일과 차주 할일, 그리고 지연 업무에 대해서 안내드립니다.\n\n` },
+        { insert: '일을 하다보면 금주에 한 일과 차주에 해야할 일들을 모른체 진행하는 경우가 있기 때문에 매주 금요일 본 메일을 발송드립니다.', attributes: { bold: true } },
+        { insert: '\n해당 일정을 확인하신 후 파트(PM/기획, 개발, UI/UX) 차주 수요일까지 주간보고에 넣을 내용을 메일로 제출 부탁드립니다.\n\n' },
+        { insert: `메일 주소 : ${MAIL_OWNER.name} ${MAIL_OWNER.email}`, attributes: { bold: true } },
+        { insert: '\n' },
+        { insert: '현재의 공정률 : ', attributes: { bold: true } },
+        { insert: dashboardUrl, attributes: analysisId ? { bold: true, link: dashboardUrl } : { bold: true } },
+        { insert: '\n\n' + '-'.repeat(95) + '\n' +
+          '1. 금주 진행 업무 : 금주(월~금) 진행한 업무 내역(자유 기재)\n' +
+          '2. 차주 진행 업무 : 차주(월~금)에 진행할 업무 내역(자유 기재)\n' +
+          '3. 일정계획의 업무별 진도율 : 비율로 표시(예 : 시스템인프라 분석(80%))\n' +
+          '4. 지연 업무 및 사유 : 일정계획 대비 달성하지 못한 업무 목록 나열 + 캐치업 방안\n' +
+          '5. 요청 및 이슈사항 : 주관기관 담당자에게 보고해야 할 요청 및 이슈사항(자유 기재)\n' +
+          '-'.repeat(95) + '\n\n' }
+      ];
+      bodyText.split('\n').forEach(line => {
+        const heading = line.match(/^\[(금주 한 일|차주 할 일|지연 업무)\]/);
+        if (heading) {
+          const number = { '금주 한 일': 1, '차주 할 일': 2, '지연 업무': 3 }[heading[1]];
+          ops.push({ insert: `${number}. ${line}`, attributes: { bold: true } });
+          ops.push({ insert: '\n' });
+        } else if (!line.startsWith('※ 기준일:')) {
+          ops.push({ insert: line + '\n' });
+        }
       });
+      ops.push({ insert: '\n항상 감사드립니다.\n' });
+      editor.setContents({ ops });
       document.getElementById('mailSubject').value = MAIL_DEFAULT_SUBJECT;
       closeMailBaselineModal();
       showToast(toastMsg, 'ok');
@@ -1061,17 +1070,15 @@
       const editor = ensureMailEditor();
       if (!editor) { showToast('본문 에디터를 불러오지 못했습니다. 네트워크 연결을 확인하세요.', 'err'); return; }
       if (value === 'current') {
-        const text = buildNextWeekText(WBS_DATA, TODAY, CURRENT_SOURCE_NAME);
-        if (!text) { showToast('현재 분석 결과에 복사할 업무가 없습니다.', ''); return; }
-        setMailBodyWithNotice(editor, text, `기준일 ${fmtDot(TODAY)}의 업무 텍스트를 본문에 넣었습니다.`);   // 화면 날짜 규칙 YYYY.MM.DD(DF-030)
+        const text = buildNextWeekText(WBS_DATA, TODAY, CURRENT_SOURCE_NAME, true);
+        setMailBodyWithNotice(editor, text, null, `기준일 ${fmtDot(TODAY)}의 업무 텍스트를 본문에 넣었습니다.`);
         return;
       }
       fetchFullRecord(Number(value)).then(record => {
         if (!record) { showToast('선택한 분석 결과를 찾을 수 없습니다.', 'err'); return; }
         const baseline = startOfDay(parseDate(record.wbsDate));
-        const text = buildNextWeekText(record.tasks, baseline, record.fileName);
-        if (!text) { showToast('선택한 기준일에 복사할 업무가 없습니다.', ''); return; }
-        setMailBodyWithNotice(editor, text, `기준일 ${fmtDot(record.wbsDate)}의 업무 텍스트를 본문에 넣었습니다.`);
+        const text = buildNextWeekText(record.tasks, baseline, record.fileName, true);
+        setMailBodyWithNotice(editor, text, record.localOnly ? null : record.id, `기준일 ${fmtDot(record.wbsDate)}의 업무 텍스트를 본문에 넣었습니다.`);
       }).catch(err => showToast('분석 결과 불러오기 오류: ' + err.message, 'err'));
     }
 
@@ -2174,7 +2181,7 @@
       } catch(e) {}
     }
 
-    function buildNextWeekText(data, baseline, sourceName) {
+    function buildNextWeekText(data, baseline, sourceName, includeEmpty = false) {
       const taskDelayDays = t => {
         const end = parseDate(t.end);
         if (!end || isDone(t)) return 0;
@@ -2224,7 +2231,7 @@
         return taskStatusFor(t) !== 'upcoming' && rangesOverlap(start, end, wMon, wSun);
       });
 
-      if (thisWeekTasks.length === 0 && tasks.length === 0 && delayTasks.length === 0) return '';
+      if (!includeEmpty && thisWeekTasks.length === 0 && tasks.length === 0 && delayTasks.length === 0) return '';
 
       const rangeStr = `${fmt(nMon)} ~ ${fmt(nFri)}`;
       const lines = [];
