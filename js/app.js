@@ -953,9 +953,14 @@
     function getMailBody() {
       const editor = ensureMailEditor();
       if (!editor) return { text: '', html: '' };
+      // 메일 클라이언트가 에디터의 CSS를 불러오지 않아도 굵은 글씨를 표시합니다.
+      const emailBody = editor.root.cloneNode(true);
+      emailBody.querySelectorAll('strong, b').forEach(el => {
+        el.style.fontWeight = 'bold';
+      });
       return {
         text: editor.getText().trim(),
-        html: editor.root.innerHTML
+        html: emailBody.innerHTML
       };
     }
 
@@ -1205,9 +1210,9 @@
           : '현재 이 브라우저에 저장한 설정이 적용 중입니다.';
       }
       if (note) {
-        note.textContent = ok
-          ? '※ EmailJS를 통해 직접 발송됩니다.'
-          : '※ EmailJS 미설정 — 기기의 기본 메일 앱으로 발송됩니다.';
+          note.textContent = ok
+          ? '※ 굵은 글씨 등 서식을 발송하려면 EmailJS 템플릿 본문에 {{{message_html}}}을 사용해야 합니다.'
+          : '※ 기본 메일 앱으로 평문이 전달되어 굵은 글씨 등 서식은 유지되지 않습니다.';
       }
       const cfg = getEjsConfig();
       document.getElementById('ejsPublicKey').value  = cfg.publicKey;
