@@ -1008,7 +1008,7 @@
         opening.push(line);
       }
 
-      let html = '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:780px;margin:0 auto;font-family:Arial,Malgun Gothic,Apple SD Gothic Neo,sans-serif;color:#1e293b;background:#ffffff;font-size:14px;line-height:1.6"><tr><td style="padding:12px 8px">';
+      let html = '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:1170px;margin:0 auto;font-family:Arial,Malgun Gothic,Apple SD Gothic Neo,sans-serif;color:#1e293b;background:#ffffff;font-size:14px;line-height:1.6"><tr><td style="padding:12px 8px">';
       html += '<div style="background:#173b65;color:#ffffff;padding:20px 18px"><div style="font-size:12px;color:#d4e4f5;letter-spacing:1px">WBS · WEEKLY REPORT</div><div style="font-size:23px;font-weight:bold;line-height:1.35;margin-top:4px">주간업무 보고 요청</div></div>';
       html += '<div style="padding:18px 0 6px">' + opening.map(p).join('') + '</div>';
       if (contact || dashboard) {
