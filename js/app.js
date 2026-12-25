@@ -1027,15 +1027,15 @@
         const delay = s.name === '지연 업무';
         html += `<h2 style="font-size:17px;color:${delay ? '#9f1239' : '#173b65'};margin:25px 0 6px;border-bottom:2px solid ${delay ? '#be3455' : '#24568e'};padding-bottom:6px">${i + 1}. ${escape(s.name)} <span style="font-size:13px;font-weight:normal">(${s.count}건)</span></h2><p style="font-size:12px;color:#52657a;margin:0 0 9px">${escape(toDotDate(s.range))}</p>`;
         if (!s.count && s.rows.every(r => r.kind === 'note')) { html += s.rows.map(r => p(r.value)).join(''); continue; }
-        html += tableStart + `<tr><th scope="col" width="53%" style="${cell}background:#e9f0f8;text-align:left">업무 / 일정</th><th scope="col" width="13%" style="${cell}background:#e9f0f8;text-align:center">계획</th><th scope="col" width="13%" style="${cell}background:#e9f0f8;text-align:center">실적</th><th scope="col" width="21%" style="${cell}background:#e9f0f8;text-align:center">상태</th></tr>`;
+        html += tableStart + `<tr><th scope="col" width="37%" style="${cell}background:#e9f0f8;text-align:left">업무 / 일정</th><th scope="col" width="19%" style="${cell}background:#e9f0f8;text-align:center">기간</th><th scope="col" width="12%" style="${cell}background:#e9f0f8;text-align:center">계획</th><th scope="col" width="12%" style="${cell}background:#e9f0f8;text-align:center">실적</th><th scope="col" width="20%" style="${cell}background:#e9f0f8;text-align:center">상태</th></tr>`;
         for (const r of s.rows) {
-          if (r.kind === 'phase') html += `<tr><td colspan="4" style="${cell}background:#dbe7f5;color:#173b65;font-weight:bold">${escape(r.value)}</td></tr>`;
-          else if (r.kind === 'activity') html += `<tr><td colspan="4" style="${cell}background:#f1f5f9;color:#334155;font-weight:bold">· ${escape(r.value)}</td></tr>`;
-          else if (r.kind === 'note') html += `<tr><td colspan="4" style="${cell}">${safeText(r.value)}</td></tr>`;
+          if (r.kind === 'phase') html += `<tr><td colspan="5" style="${cell}background:#dbe7f5;color:#173b65;font-weight:bold">${escape(r.value)}</td></tr>`;
+          else if (r.kind === 'activity') html += `<tr><td colspan="5" style="${cell}background:#f1f5f9;color:#334155;font-weight:bold">· ${escape(r.value)}</td></tr>`;
+          else if (r.kind === 'note') html += `<tr><td colspan="5" style="${cell}">${safeText(r.value)}</td></tr>`;
           else {
             const [bg, fg] = colorFor(r.status, delay);
-            const dates = escape(toDotDate(r.dates)).replace(/\s*~\s*/, '<br>~ ');
-            html += `<tr><td style="${cell}word-break:break-word">${escape(r.number)}. ${safeText(r.title)}${r.dates ? `<br><span style="font-size:12px;color:#52657a;white-space:normal">${dates}</span>` : ''}</td><td align="center" style="${cell}">${pct(r.plan)}</td><td align="center" style="${cell}font-weight:bold">${pct(r.actual)}</td><td align="center" style="${cell}background:${bg};color:${fg};font-weight:bold;word-break:break-word">${escape(r.status)}</td></tr>`;
+            const dates = escape(toDotDate(r.dates));
+            html += `<tr><td style="${cell}word-break:break-word">${escape(r.number)}. ${safeText(r.title)}</td><td align="center" style="${cell}font-size:12px;color:#52657a;white-space:nowrap">${r.dates ? dates : '<span style="color:#94a3b8">–</span>'}</td><td align="center" style="${cell}">${pct(r.plan)}</td><td align="center" style="${cell}font-weight:bold">${pct(r.actual)}</td><td align="center" style="${cell}background:${bg};color:${fg};font-weight:bold;word-break:break-word">${escape(r.status)}</td></tr>`;
           }
         }
         html += '</table>';
