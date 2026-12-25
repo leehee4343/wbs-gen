@@ -1368,6 +1368,11 @@
       });
     }
 
+    // EmailJS 동적 변수 전체 용량(50KB) 제한 — 발송 전 점검용으로 분리(단위 테스트 대상)
+    function emailjsPayloadExceedsLimit(payload) {
+      return new TextEncoder().encode(JSON.stringify(payload)).length > 50000;
+    }
+
     function sendViaEmailJS(toEmails, ccEmails, subject, body, bodyHtml) {
       const cfg = getEjsConfig();
       if (!window.emailjs) {
@@ -1380,7 +1385,7 @@
         sent_at: new Date().toLocaleString('ko-KR'), page_url: window.location.href.split('#')[0]
       };
       // EmailJS 동적 변수는 전체 50KB 제한이 있습니다. 넘으면 본문을 임의로 잘라 보내지 않고 안내합니다.
-      if (new TextEncoder().encode(JSON.stringify(payload)).length > 50000) {
+      if (emailjsPayloadExceedsLimit(payload)) {
         showToast('메일 용량이 EmailJS 제한(50KB)을 초과했습니다. 내용을 나누어 발송해 주세요.', 'err');
         return;
       }
