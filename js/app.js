@@ -1013,7 +1013,6 @@
       html += '<div style="padding:18px 0 6px">' + opening.map(p).join('') + '</div>';
       if (contact || dashboard) {
         html += '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f6fb;border:1px solid #dbe4ef;margin:8px 0 14px"><tr><td style="padding:12px;font-size:13px;line-height:1.6">';
-        if (contact) html += `<strong>회신</strong>　${escape(contact.name)} <a style="color:#1d4ed8;word-break:break-all" href="mailto:${escape(contact.email)}">${escape(contact.email)}</a><br>`;
         if (dashboard) html += `<a href="${escape(dashboard)}" style="display:inline-block;background:#24568e;color:#ffffff;padding:8px 12px;text-decoration:none;font-weight:bold;margin-top:5px">공정률 대시보드 확인 →</a>`;
         html += '</td></tr></table>';
       }
