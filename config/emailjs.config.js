@@ -4,9 +4,9 @@
  * 절대로 EmailJS Private Key, 메일 계정 비밀번호, API Secret을 이 파일에 넣지 마세요.
  */
 window.WBS_EMAILJS_CONFIG = {
-  publicKey: 'TPuULBn-0jwemw9wO',
-  serviceId: 'service_y55fdue',
-  templateId: 'template_bhjqsx9',
+  publicKey: 'omuEdHnMOEsTE4YsW',
+  serviceId: 'service_z1n46bf',
+  templateId: 'template_e0z26vj',
   fromName: '',
   replyTo: 'leehee4343@gmail.com'
 };
