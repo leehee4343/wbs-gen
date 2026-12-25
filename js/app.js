@@ -1032,9 +1032,9 @@
           else if (r.kind === 'activity') html += `<tr><td colspan="5" style="${cell}background:#f1f5f9;color:#334155;font-weight:bold">· ${escape(r.value)}</td></tr>`;
           else if (r.kind === 'note') html += `<tr><td colspan="5" style="${cell}">${safeText(r.value)}</td></tr>`;
           else {
-            const [bg, fg] = colorFor(r.status, delay);
+            const [, fg] = colorFor(r.status, delay);
             const dates = escape(toDotDate(r.dates));
-            html += `<tr><td style="${cell}word-break:break-word">${escape(r.number)}. ${safeText(r.title)}</td><td align="center" style="${cell}font-size:12px;color:#52657a;white-space:nowrap">${r.dates ? dates : '<span style="color:#94a3b8">–</span>'}</td><td align="center" style="${cell}">${pct(r.plan)}</td><td align="center" style="${cell}font-weight:bold">${pct(r.actual)}</td><td align="center" style="${cell}background:${bg};color:${fg};font-weight:bold;word-break:break-word">${escape(r.status)}</td></tr>`;
+            html += `<tr><td style="${cell}word-break:break-word">${escape(r.number)}. ${safeText(r.title)}</td><td align="center" style="${cell}font-size:12px;color:#52657a;white-space:nowrap">${r.dates ? dates : '<span style="color:#94a3b8">–</span>'}</td><td align="center" style="${cell}">${pct(r.plan)}</td><td align="center" style="${cell}font-weight:bold">${pct(r.actual)}</td><td align="center" style="${cell}color:${fg};font-weight:bold;word-break:break-word">${escape(r.status)}</td></tr>`;
           }
         }
         html += '</table>';
