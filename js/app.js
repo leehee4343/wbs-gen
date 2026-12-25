@@ -1011,17 +1011,17 @@
       let html = '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:1170px;margin:0 auto;font-family:Arial,Malgun Gothic,Apple SD Gothic Neo,sans-serif;color:#1e293b;background:#ffffff;font-size:14px;line-height:1.6"><tr><td style="padding:12px 8px">';
       html += '<div style="background:#173b65;color:#ffffff;padding:20px 18px"><div style="font-size:12px;color:#d4e4f5;letter-spacing:1px">WBS · WEEKLY REPORT</div><div style="font-size:23px;font-weight:bold;line-height:1.35;margin-top:4px">주간업무 보고 요청</div></div>';
       html += '<div style="padding:18px 0 6px">' + opening.map(p).join('') + '</div>';
+      if (instructions.length) {
+        html += '<h2 style="font-size:16px;color:#173b65;margin:22px 0 8px">주간보고 작성 항목</h2>' + tableStart + '<tr><th width="32%" scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">항목</th><th scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">작성 내용</th></tr>';
+        for (const item of instructions) html += `<tr><td style="${cell}font-weight:bold;background:#f8fafc">${escape(item[1])}. ${escape(item[2])}</td><td style="${cell}">${safeText(item[3])}</td></tr>`;
+        html += '</table>';
+      }
       if (contact || dashboard) {
         html += '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f6fb;border:1px solid #dbe4ef;margin:8px 0 14px"><tr><td style="padding:12px;font-size:13px;line-height:1.6">';
         if (dashboard) html += `<a href="${escape(dashboard)}" style="display:inline-block;background:#24568e;color:#ffffff;padding:8px 12px;text-decoration:none;font-weight:bold;margin-top:5px">공정률 대시보드 확인 →</a>`;
         html += '</td></tr></table>';
       }
       html += '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;margin:12px 0;border-collapse:collapse"><tr>' + sections.map(s => `<td width="33%" align="center" style="${border}padding:9px 3px;background:${s.name === '지연 업무' ? '#fff1f2' : '#f4f7fb'};color:${s.name === '지연 업무' ? '#9f1239' : '#173b65'}"><span style="font-size:12px">${escape(s.name)}</span><br><strong style="font-size:22px">${s.count}</strong>건</td>`).join('') + '</tr></table>';
-      if (instructions.length) {
-        html += '<h2 style="font-size:16px;color:#173b65;margin:22px 0 8px">주간보고 작성 항목</h2>' + tableStart + '<tr><th width="32%" scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">항목</th><th scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">작성 내용</th></tr>';
-        for (const item of instructions) html += `<tr><td style="${cell}font-weight:bold;background:#f8fafc">${escape(item[1])}. ${escape(item[2])}</td><td style="${cell}">${safeText(item[3])}</td></tr>`;
-        html += '</table>';
-      }
       for (const [i, s] of sections.entries()) {
         const delay = s.name === '지연 업무';
         html += `<h2 style="font-size:17px;color:${delay ? '#9f1239' : '#173b65'};margin:25px 0 6px;border-bottom:2px solid ${delay ? '#be3455' : '#24568e'};padding-bottom:6px">${i + 1}. ${escape(s.name)} <span style="font-size:13px;font-weight:normal">(${s.count}건)</span></h2><p style="font-size:12px;color:#52657a;margin:0 0 9px">${escape(toDotDate(s.range))}</p>`;
