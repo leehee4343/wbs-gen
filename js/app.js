@@ -1152,7 +1152,7 @@
       const ops = [
         { insert: `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다.\n금주 한 일과 차주 할일, 그리고 지연 업무에 대해서 안내드립니다.\n\n` },
         { insert: '매주 금요일 진행 현황과 차주 일정을 공유드립니다.', attributes: { bold: true } },
-        { insert: '\n각 파트(PM/기획, 개발, UI/UX)는 아래 일정을 확인한 후 차주 수요일까지 주간보고 내용을 메일로 제출해 주시기 바랍니다.\n\n' },
+        { insert: `\n각 파트(PM/기획, 개발, UI/UX)는 아래 일정을 확인한 후 차주 수요일까지 주간보고 내용을 메일(${MAIL_OWNER.email})로 제출해 주시기 바랍니다.\n\n` },
         { insert: `메일 주소 : ${MAIL_OWNER.name} ${MAIL_OWNER.email}`, attributes: { bold: true } },
         { insert: '\n' },
         { insert: '현재의 공정률 : ', attributes: { bold: true } },
