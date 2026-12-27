@@ -733,12 +733,23 @@
       setTimeout(() => inp.focus(), 80);
     }
 
+    // 비활성 프로젝트는 일반 사용자에게도 조회 화면 전체를 인증 뒤로 가림(2단계 P행 '기존 WBS·구성원 조회')
     function requireAuth(pageId) {
-      if (!PROTECTED_PAGES.has(pageId) || _authed) { navigateTo(pageId); return; }
+      const projectLocked = _currentProject && _currentProject.is_active === false;
+      if ((!PROTECTED_PAGES.has(pageId) && !projectLocked) || _authed) { navigateTo(pageId); return; }
       _pendingPage = pageId;
       _authCallback = null;
       const menuName = { 'p-upload': 'WBS 업데이트', 'p-history': '분석 결과 조회', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기' }[pageId];
-      _openAuthModal(`${menuName} 메뉴는 관리자 확인 후 이용할 수 있습니다.`);   // DF-005
+      _openAuthModal(menuName ? `${menuName} 메뉴는 관리자 확인 후 이용할 수 있습니다.` : '비활성 프로젝트의 자료는 관리자 확인 후 볼 수 있습니다.');   // DF-005
+    }
+
+    // 비활성 프로젝트에서는 WBS 저장·삭제, 구성원 변경, 메일 발송을 관리자도 할 수 없음(2단계 P행)
+    function blockIfInactive(msg) {
+      if (_currentProject && _currentProject.is_active === false) {
+        showToast(msg || '비활성 프로젝트는 읽기 전용이라 이 작업을 할 수 없습니다.', 'err');
+        return true;
+      }
+      return false;
     }
 
     function requireAuthThen(callback, desc) {
@@ -810,7 +821,7 @@
     // 데이터가 없을 때의 자동 이동: 관리자 인증 상태에서만 WBS 업데이트, 아니면 대시보드(DF-003)
     function goToStart() {
       if (openStartRoute()) return;
-      navigateTo(_authed ? 'p-upload' : 'p-dash');
+      requireAuth(_authed ? 'p-upload' : 'p-dash');
     }
 
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
@@ -1366,6 +1377,7 @@
 
     /* --- 메일 발송 --- */
     function sendMail() {
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 메일을 보낼 수 없습니다.')) return;
       if (_mailTo.size === 0) { showToast('받는 사람을 선택하세요.', 'err'); return; }
       const subject = document.getElementById('mailSubject').value.trim();
       const body = getMailBody();
@@ -1703,11 +1715,20 @@
     function mdbGetProjects() {
       const client = getSupabaseClient();
       if (!client) return Promise.resolve([]);
-      return client.from('wbs_gen_projects').select('id, name').order('name')
+      return client.from('wbs_gen_projects').select('id, name, is_active').order('name')
         .then(({ data, error }) => {
           if (error) { console.error('Supabase gen_projects select error:', error); return []; }
           return data || [];
         });
+    }
+
+    // 구성원이 속한 프로젝트가 비활성 상태인지(2단계 P행: 구성원 변경은 비활성에서 관리자도 차단)
+    // 상단 선택 프로젝트는 상태 전환 직후에도 항상 최신값이므로 먼저 확인하고(DF-035), 다른 프로젝트는 구성원 화면 캐시로 확인
+    function projectIsActive(projectId) {
+      if (projectId == null) return true;
+      if (_currentProject && _currentProject.id === projectId) return _currentProject.is_active !== false;
+      const p = _memberProjects.find(x => x.id === projectId);
+      return !p || p.is_active !== false;
     }
 
     function mdbAdd(record) {
@@ -1796,6 +1817,7 @@
       if (!_currentProject) {
         showToast('프로젝트를 선택해야 클라우드에 저장됩니다. (관리자 로그인 필요)', 'err'); return;
       }
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 WBS를 저장할 수 없습니다.')) return;
       const planRate = calcPlanRate();
       const actualRate = calcActualRate();
       const record = {
@@ -2051,11 +2073,13 @@
     function renderMemberImportOptions() {
       const select = document.getElementById('mfImport');
       const projectId = _currentProject?.id ?? null;
-      Promise.all([mdbGetEveryMember(), mdbGetAll()]).then(([everyone, current]) => {
+      Promise.all([mdbGetEveryMember(), mdbGetAll(), mdbGetProjects()]).then(([everyone, current, projects]) => {
+        // 비활성 프로젝트의 구성원은 불러오기 후보에서 제외(2단계: 다른 프로젝트의 구성원 불러오기에서도 비활성 자료 노출 차단)
+        const activeIds = new Set(projects.filter(pr => pr.is_active !== false).map(pr => pr.id));
         const emailKey = m => (m.email || '').trim().toLowerCase();
         const taken = new Set(current.map(emailKey));
         const byEmail = new Map();   // 같은 사람(이메일)이 여러 프로젝트에 있어도 한 번만 표시
-        everyone.filter(m => m.project_id !== projectId && !taken.has(emailKey(m)))
+        everyone.filter(m => m.project_id !== projectId && activeIds.has(m.project_id) && !taken.has(emailKey(m)))
           .forEach(m => byEmail.set(emailKey(m), m));
         _memberImportCandidates = [...byEmail.values()].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
         const hasCandidates = _memberImportCandidates.length > 0;
@@ -2081,6 +2105,12 @@
     }
 
     function saveMember() {
+      const editIdForGuard = document.getElementById('mfEditId').value;
+      const targetProjectId = editIdForGuard ? _memberRows.find(r => r.id === Number(editIdForGuard))?.project_id : _currentProject?.id;
+      if (!projectIsActive(targetProjectId)) {
+        showToast('비활성 프로젝트는 읽기 전용이라 구성원 정보를 저장할 수 없습니다.', 'err');
+        return;
+      }
       const fields = [
         { id: 'mfName',  label: '이름' },
         { id: 'mfRole',  label: '역할' },
@@ -2138,6 +2168,10 @@
     async function deleteMember(id) {
       const m = _memberRows.find(r => r.id === id);
       if (!m) return;
+      if (!projectIsActive(m.project_id)) {
+        showToast('비활성 프로젝트는 읽기 전용이라 구성원을 삭제할 수 없습니다.', 'err');
+        return;
+      }
       const owner = m.project_id !== _currentProject?.id ? `[${memberProjectName(m.project_id)}] ` : '';
       if (!(await confirmDialog(`${owner}"${m.name}" (${m.email}) 구성원을 삭제하시겠습니까?`, { title: '구성원 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
       mdbDelete(id).then(() => {
@@ -2225,10 +2259,11 @@
             <td class="cell-nowrap">${m.title ? esc(m.title) : dash}</td>
             <td>${esc(m.email)}</td>
             <td class="cell-nowrap">${m.phone ? esc(formatMobile(m.phone)) : dash}</td>
-            <td><div class="member-actions">
-              <button type="button" class="btn btn-secondary btn-row" onclick="editMember(${m.id})">수정</button>
-              <button type="button" class="btn btn-delete btn-row" onclick="deleteMember(${m.id})">삭제</button>
-            </div></td>
+            <td><div class="member-actions">${projectIsActive(m.project_id)
+              ? `<button type="button" class="btn btn-secondary btn-row" onclick="editMember(${m.id})">수정</button>
+              <button type="button" class="btn btn-delete btn-row" onclick="deleteMember(${m.id})">삭제</button>`
+              : '<span class="text-muted">비활성 프로젝트</span>'
+            }</div></td>
           </tr>`;
       }).join('');
     }
@@ -2558,7 +2593,7 @@
       showToast(`"${r.fileName}" (기준일 ${fmtDot(r.wbsDate)})을 불러왔습니다.`, 'ok');
       warnIfSummaryChanged(r.summary);
       updateUrlParam(r.localOnly ? null : id);   // 브라우저에만 저장된 결과는 공유 링크를 만들지 않음(IR-14)
-      if (!openStartRoute()) navigateTo('p-dash');
+      if (!openStartRoute()) requireAuth('p-dash');
     }
 
     function downloadAnalysisFile(id) {
@@ -2595,6 +2630,7 @@
 
     // 잘못 올린 엑셀 삭제: 경고 확인 뒤 로그인 상태여도 비밀번호를 다시 확인
     async function deleteAnalysis(id) {
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 저장 결과를 삭제할 수 없습니다.')) return;
       const all = await getCombinedHistoryList();
       const r = all.find(x => x.id === id);
       const label = r ? `"${r.fileName}" (기준일 ${fmtDot(r.wbsDate)})` : `ID ${id}번 결과`;
@@ -2722,9 +2758,23 @@
       requireAuthThen(openProjectModal, '프로젝트 전환은 관리자만 가능합니다.');
     }
 
+    // 프로젝트 관리의 기본 필터는 '활성 프로젝트'(2단계 P행)
+    let _projStatusFilter = 'active';
+
+    function setProjStatusFilter(status) {
+      _projStatusFilter = status;
+      resetListPage('projects');
+      document.querySelectorAll('.proj-filter-tab').forEach(b => {
+        const on = b.dataset.status === status;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      renderProjectList();
+    }
+
     function openProjectModal() {
       setModalOpen(document.getElementById('projOverlay'), true);
-      renderProjectList();
+      setProjStatusFilter('active');
     }
 
     function closeProjModal() {
@@ -2808,6 +2858,8 @@
       const el = document.getElementById('sidebarProjectName');
       if (el) { el.textContent = name; el.title = name; }   // 말줄임된 긴 이름은 마우스 오버(title)로 전체 확인(가이드 긴 값 처리, DF-016)
       document.title = _currentProject ? `${_currentProject.name} | WBS 일정 분석` : 'WBS 일정 분석';
+      const banner = document.getElementById('inactiveProjectBanner');
+      if (banner) banner.hidden = !(_currentProject && _currentProject.is_active === false);
     }
 
     function renderProjectList() {
@@ -2827,41 +2879,70 @@
           }
           return;
         }
-        const list = data || [];
+        const all = data || [];
+        // 기본 필터는 '활성 프로젝트', '비활성 프로젝트'·'전체'도 제공(2단계 P행)
+        const list = all.filter(p => {
+          if (_projStatusFilter === 'inactive') return p.is_active === false;
+          if (_projStatusFilter === 'all') return true;
+          return p.is_active !== false;
+        });
         renderListControls('projects', document.getElementById('projList'), list.length, renderProjectList);
         if (list.length === 0) {
-          document.getElementById('projList').innerHTML = '<div class="proj-empty">등록된 프로젝트가 없습니다.<br>새 프로젝트 추가를 눌러 시작해 주세요.</div>';
+          document.getElementById('projList').innerHTML = _projStatusFilter === 'active'
+            ? '<div class="proj-empty">등록된 프로젝트가 없습니다.<br>새 프로젝트 추가를 눌러 시작해 주세요.</div>'
+            : '<div class="proj-empty">해당하는 프로젝트가 없습니다.</div>';
           return;
         }
         document.getElementById('projList').innerHTML = listSlice('projects', list).map(p => {
-          const isActive = _currentProject && _currentProject.id === p.id;
+          const isCurrent = _currentProject && _currentProject.id === p.id;
+          const isActive = p.is_active !== false;
           const dates = (p.start_date || p.end_date) ? `${p.start_date || '?'} ~ ${p.end_date || '?'}` : '';
           const escapedP = esc(JSON.stringify(p));
-          return `<div class="proj-card${isActive ? ' current-proj' : ''}">
+          const statusBadge = isActive ? '' : `<span class="badge-warning">비활성${p.deactivated_at ? ' · ' + esc(fmtDot(String(p.deactivated_at).slice(0, 10))) : ''}</span>`;
+          return `<div class="proj-card${isCurrent ? ' current-proj' : ''}${isActive ? '' : ' is-inactive'}">
             <div class="proj-card-info">
-              <div class="proj-card-name">${esc(p.name)}</div>
+              <div class="proj-card-name">${esc(p.name)} ${statusBadge}</div>
               ${p.description ? `<div class="proj-card-desc">${esc(p.description)}</div>` : ''}
               ${dates ? `<div class="proj-card-dates">${esc(dates)}</div>` : ''}
             </div>
             <div class="proj-card-actions">
-              ${isActive
+              ${isCurrent
                 ? '<span class="badge-info">현재 선택</span>'
                 : `<button type="button" class="btn btn-primary btn-row" onclick="selectProject(JSON.parse(this.dataset.p))" data-p="${escapedP}">선택</button>`
               }
-              <button type="button" class="btn btn-secondary btn-row" onclick="openProjAddForm(JSON.parse(this.dataset.p))" data-p="${escapedP}">프로젝트명 수정</button>
-              <button type="button" class="btn btn-delete btn-row" onclick="deleteProjConfirm(${p.id})">프로젝트 삭제</button>
+              ${isActive ? `<button type="button" class="btn btn-secondary btn-row" onclick="openProjAddForm(JSON.parse(this.dataset.p))" data-p="${escapedP}">프로젝트명 수정</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-row" onclick="toggleProjectActive(JSON.parse(this.dataset.p), ${isActive ? 'false' : 'true'})" data-p="${escapedP}">${isActive ? '비활성화' : '재활성화'}</button>
+              ${isActive ? '' : `<button type="button" class="btn btn-delete btn-row" onclick="deleteProjConfirm(JSON.parse(this.dataset.p))" data-p="${escapedP}">완전 삭제</button>`}
             </div>
           </div>`;
         }).join('');
       });
     }
 
-    async function deleteProjConfirm(id) {
-      if (!(await confirmDialog(`본 프로젝트를 삭제하면 프로젝트 내 연관 데이터(파일, 구성원 정보 등)가 전부 삭제됩니다. 진행하시겠습니까?`, { title: '프로젝트 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      // 로그인 상태여도 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
+    // 프로젝트 상태 변경(2단계 P행: 활성화·비활성화는 관리자가 바로, 자료는 삭제되지 않고 그대로 보존)
+    async function toggleProjectActive(p, makeActive) {
+      const verb = makeActive ? '재활성화' : '비활성화';
+      const extra = makeActive ? '' : ' 비활성화해도 저장된 WBS·구성원 자료는 삭제되지 않고 그대로 보존됩니다. 일반 사용자 접근은 관리자 확인 후로 제한됩니다.';
+      if (!(await confirmDialog(`"${p.name}" 프로젝트를 ${verb}하시겠습니까?${extra}`, { title: `프로젝트 ${verb}`, okLabel: verb }))) return;
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
+      const patch = makeActive ? { is_active: true, deactivated_at: null } : { is_active: false, deactivated_at: new Date().toISOString() };
+      client.from('wbs_gen_projects').update(patch).eq('id', p.id).select().single().then(({ data, error }) => {
+        if (error) { showToast('상태 변경 오류: ' + error.message, 'err'); return; }
+        showToast(`"${p.name}" 프로젝트가 ${verb}되었습니다.`, 'ok');
+        if (_currentProject && _currentProject.id === p.id) { _currentProject = data; updateProjectUI(); }
+        renderProjectList();
+      });
+    }
+
+    // 완전 삭제는 비활성 상태에서만 제공: 경고 → 확인 → 비밀번호 재확인 → 삭제 진행 → 정리(2단계 P행)
+    async function deleteProjConfirm(p) {
+      if (p.is_active !== false) { showToast('완전 삭제는 비활성화한 뒤에만 할 수 있습니다.', 'err'); return; }
+      if (!(await confirmDialog(`"${p.name}" 프로젝트를 완전 삭제하면 저장된 WBS 분석 결과와 구성원 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 완전 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
+      // 로그인 상태여도 완전 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
       _pendingPage = '';
-      _authCallback = () => doDeleteProject(id);
-      _openAuthModal('프로젝트를 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
+      _authCallback = () => doDeleteProject(p.id);
+      _openAuthModal('프로젝트를 완전 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
     }
 
     function doDeleteProject(id) {
@@ -2869,7 +2950,8 @@
       if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
       client.from('wbs_gen_projects').delete().eq('id', id).then(({ error }) => {
         if (error) { showToast('삭제 오류: ' + error.message, 'err'); return; }
-        showToast('프로젝트가 삭제되었습니다.', '');
+        purgeProjectCache(id);   // 브라우저 캐시까지 정리(2단계 캐시 무효화)
+        showToast('프로젝트가 완전히 삭제되었습니다.', '');
         if (_currentProject && _currentProject.id === id) {
           // 삭제한 프로젝트의 데이터가 화면에 남지 않도록 비우고, 팝업은 열어 둬 다른 프로젝트를 고르게 함(DF-007)
           _currentProject = null;
@@ -2884,6 +2966,16 @@
         }
         renderProjectList();
       });
+    }
+
+    // 완전 삭제한 프로젝트의 IndexedDB 캐시(분석 결과·구성원)를 함께 지움 — 되살아나 보이는 것을 막음(2단계 캐시 무효화)
+    function purgeProjectCache(projectId) {
+      genDbGetAll().then(all => {
+        all.filter(r => r.project_id === projectId).forEach(r => genDbDelete(r.id).catch(() => {}));
+      }).catch(() => {});
+      genMembersDbGetAll().then(all => {
+        all.filter(m => m.project_id === projectId).forEach(m => genMemberDbDelete(m.id).catch(() => {}));
+      }).catch(() => {});
     }
 
     document.addEventListener('keydown', ev => {
@@ -2974,7 +3066,8 @@
         if (!client) { goToStart(); return; }
         // 접속 실패는 "프로젝트 없음"과 구분해 알림 — 빈 화면만 보이지 않게(IR-16)
         const notifyFail = msg => showToast('클라우드(Supabase)에 접속하지 못했습니다. 네트워크 또는 연결 설정을 확인하세요. (' + msg + ')', 'err');
-        client.from('wbs_gen_projects').select('*').order('id').limit(1)
+        // 자동 선택에서도 비활성 프로젝트가 노출되지 않도록 활성 프로젝트만 대상으로 함(2단계)
+        client.from('wbs_gen_projects').select('*').eq('is_active', true).order('id').limit(1)
           .then(({ data, error }) => {
             if (error) { notifyFail(error.message); goToStart(); return; }
             if (!data || data.length === 0) { goToStart(); return; }

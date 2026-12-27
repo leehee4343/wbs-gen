@@ -558,6 +558,7 @@ select.form-control,
 .notice-box.success { background: var(--success-bg); border-color: var(--success-line); }
 .notice-box.success .notice-icon { color: var(--success); }
 .notice-box.success .notice-lead { color: var(--success-text); }
+.inactive-project-banner { margin-bottom: 20px; }
 
 /* ===================== 5.9 토스트 ===================== */
 .toast-stack {
@@ -715,6 +716,9 @@ select.form-control,
 
 /* 프로젝트 관리 */
 .proj-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.proj-filter-tabs { display: flex; gap: 8px; margin: 14px 0 12px; }
+.proj-filter-tab.active { background: var(--primary-blue); color: #fff; border-color: var(--primary-blue); }
+.proj-card.is-inactive { background: var(--bg-hover); }
 .proj-add-form {
   display: none;
   flex-direction: column;
@@ -1310,7 +1314,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   body { background: #ffffff !important; }
   .app-header, header, .sidebar, .app-footer, footer, .toast-stack, .modal-backdrop,
   .breadcrumb, .page-tools, .btn, button, select, .save-bar, .upload-zone, .hist-toolbar, .list-controls, .pagination-controls,
-  .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions { display: none !important; }
+  .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions, .inactive-project-banner { display: none !important; }
   .app-container { display: block !important; }
   .main-content { padding: 0 !important; width: auto !important; }
   .page.on { animation: none !important; gap: 10px; }

@@ -149,6 +149,17 @@
     <!-- ===== 본문 ===== -->
     <main class="main-content">
 
+      <!-- 비활성 프로젝트를 보는 중일 때만 표시(2단계, DF-034와 무관) -->
+      <div id="inactiveProjectBanner" class="notice-box warning inactive-project-banner" role="status" aria-live="polite" hidden>
+        <span class="notice-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        </span>
+        <div class="notice-body">
+          <p class="notice-lead">비활성 프로젝트 · 읽기 전용</p>
+          <p>자료는 보존되어 있으며, 재활성화하면 다시 수정할 수 있습니다.</p>
+        </div>
+      </div>
+
       <!-- ================= 대시보드 ================= -->
       <section class="page on" id="p-dash">
         <div class="page-header">
@@ -816,6 +827,12 @@
             <button class="btn btn-secondary" type="button" onclick="closeProjAddForm()">취소</button>
             <button class="btn btn-critical-primary" type="button" onclick="saveProjForm()">저장</button>
           </div>
+        </div>
+
+        <div class="proj-filter-tabs" role="tablist" aria-label="프로젝트 상태 필터">
+          <button type="button" class="btn btn-secondary btn-row proj-filter-tab active" data-status="active" onclick="setProjStatusFilter('active')" role="tab" aria-selected="true">활성 프로젝트</button>
+          <button type="button" class="btn btn-secondary btn-row proj-filter-tab" data-status="inactive" onclick="setProjStatusFilter('inactive')" role="tab" aria-selected="false">비활성 프로젝트</button>
+          <button type="button" class="btn btn-secondary btn-row proj-filter-tab" data-status="all" onclick="setProjStatusFilter('all')" role="tab" aria-selected="false">전체</button>
         </div>
 
         <div id="projList" class="proj-list">
