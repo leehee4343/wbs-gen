@@ -890,6 +890,15 @@
       else showToast('해당 자료를 찾을 수 없습니다.', 'err');
     }
 
+    // 목록 화면의 [링크 복사] — 항목 없이 프로젝트의 해당 메뉴 목록만 여는 공유 주소(03 설계서 6장 "목록 예시", DF-036)
+    async function copyListLink(pageId) {
+      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
+      const url = buildShareLink(pageId, null);
+      updateShareLinkParams(_currentProject.id, null);
+      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
+      catch (e) { copyFallbackDialog(url, '목록 링크'); }
+    }
+
     /* 타이틀 옆 인쇄·PDF 저장 원형 버튼 — 화면마다 HTML로 만들지 않고 한 곳에서 주입(가이드 4.3, ? 매뉴얼은 사용자 결정으로 제외, UI-08) */
     function initPageTools() {
       const ICON_PRINT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></svg>';
