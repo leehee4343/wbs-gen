@@ -829,8 +829,8 @@
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
     const PAGE_ROUTES = {
       'p-dash': 'dashboard', 'p-this': 'this-week', 'p-next': 'next-week', 'p-delay': 'delay',
-      'p-all': 'schedule', 'p-req': 'requirements', 'p-upload': 'upload', 'p-history': 'history',
-      'p-members': 'members', 'p-mail': 'mail'
+      'p-all': 'schedule', 'p-req': 'requirements', 'p-weekly': 'weekly', 'p-minutes': 'minutes',
+      'p-upload': 'upload', 'p-history': 'history', 'p-members': 'members', 'p-mail': 'mail'
     };
     let _startRoutePending = true;
 
@@ -879,14 +879,15 @@
       return url.toString();
     }
     // 항목이 있는 메뉴(요구사항 명세서·주간보고서·회의록)가 프로젝트 전환 후 공통으로 호출 — 링크의 item을 내부ID로 찾아 열고, 없으면 대체하지 않고 안내만 한다(03 설계서 6장, DF-035)
-    function applyLinkItemParam(pageId, findFn, selectFn, label) {
+    // findFn은 동기(요구사항: 메모리 탐색)·비동기(게시판: 서버 조회) 모두 받는다. 안내 문구는 02 설계서 L절 그대로(기능별로 다르게 쓰지 않음)
+    async function applyLinkItemParam(pageId, findFn, selectFn) {
       if (document.querySelector('.page.on')?.id !== pageId) return;
       const raw = new URLSearchParams(window.location.search).get('item');
       const itemId = /^\d+$/.test(raw || '') ? Number(raw) : null;
       if (itemId == null) return;
-      const found = findFn(itemId);
-      if (found) selectFn(found.id);
-      else showToast(`링크가 가리키는 ${label || '항목'}을(를) 찾을 수 없습니다.`, 'err');
+      const found = await findFn(itemId);
+      if (found) selectFn(found.id ?? itemId);
+      else showToast('해당 자료를 찾을 수 없습니다.', 'err');
     }
 
     /* 타이틀 옆 인쇄·PDF 저장 원형 버튼 — 화면마다 HTML로 만들지 않고 한 곳에서 주입(가이드 4.3, ? 매뉴얼은 사용자 결정으로 제외, UI-08) */
@@ -935,6 +936,8 @@
       if (pageId === 'p-members') { resetMemberFilter(); renderMembersPage(); }
       if (pageId === 'p-mail') renderMailPage();
       if (pageId === 'p-req') renderReqPage();
+      if (pageId === 'p-weekly') renderPostPage('weekly');
+      if (pageId === 'p-minutes') renderPostPage('minutes');
     }
 
     // 메뉴 클릭 — 프로젝트 관리는 화면 이동 없이 상단 전환 버튼과 같은 창을 연다
@@ -1896,7 +1899,7 @@
       if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
       _reqLoadedProjectId = projectId;
       renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
-      if (isProjectChange) applyLinkItemParam('p-req', id => reqFindById(id), selectReqItem, '요구사항');
+      if (isProjectChange) await applyLinkItemParam('p-req', id => reqFindById(id), selectReqItem);
     }
 
     function updateReqNavCount() {
@@ -2371,6 +2374,374 @@
     function downloadReqTemplate() { reqDownloadWorkbook([], '양식'); }
     function downloadReqAll() { reqDownloadWorkbook(_reqAll, '전체'); }
     function downloadReqSearch() { reqDownloadWorkbook(reqFilteredList(), '검색결과'); }
+
+    /* ===================== 게시판 — 주간보고서·회의록(4단계) ===================== */
+    const POST_BOARD_LABEL = { weekly: '주간보고서', minutes: '회의록' };
+    // 보드 종류별 상태를 하나의 객체로 관리(요구사항 명세서와 달리 전체 목록을 메모리에 두지 않고 서버 페이징을 씀)
+    function postBlankState() {
+      return { rows: [], total: 0, loadedProjectId: null, selectedId: null, mode: 'list', detail: null, err: false, token: 0, editor: null, viewEditor: null };
+    }
+    const _post = { weekly: postBlankState(), minutes: postBlankState() };
+
+    function postCap(type) { return type === 'weekly' ? 'Weekly' : 'Minutes'; }
+    function postEl(type, suffix) { return document.getElementById('post' + postCap(type) + suffix); }
+
+    // PostgREST or() 필터 문자열 안에서 쉼표·괄호·역슬래시는 조건 구분자로 해석되므로 리터럴로 이스케이프
+    function postEscapeOrFilter(s) { return String(s).replace(/[\\,()]/g, c => '\\' + c); }
+
+    function postBuildQuery(type, keyword, from, to) {
+      const client = getSupabaseClient();
+      let q = client.from('wbs_gen_posts').select('id, title, views, created_at', { count: 'exact' })
+        .eq('project_id', _currentProject.id).eq('board_type', type);
+      if (keyword) { const k = postEscapeOrFilter(keyword); q = q.or(`title.ilike.%${k}%,body_text.ilike.%${k}%`); }
+      return q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+    }
+
+    // 목록은 서버에서 검색·정렬·페이징까지 끝낸 결과만 받는다(본문 전체를 매번 내려받지 않음)
+    async function postLoadList(type) {
+      const st = _post[type];
+      if (!_currentProject) { st.rows = []; st.total = 0; st.err = false; return; }
+      const client = getSupabaseClient();
+      if (!client) { st.rows = []; st.total = 0; st.err = true; return; }
+      const token = ++st.token;
+      const keyword = (postEl(type, 'SearchKeyword')?.value || '').trim();
+      const ls = listState('post-' + type);
+      let { data, error, count } = await postBuildQuery(type, keyword, (ls.page - 1) * ls.size, ls.page * ls.size - 1);
+      if (token !== st.token) return;
+      // 삭제 등으로 마지막 쪽이 비면 있는 마지막 쪽을 다시 받는다
+      if (!error && (data || []).length === 0 && count > 0 && ls.page > 1) {
+        ls.page = Math.max(1, Math.ceil(count / ls.size));
+        ({ data, error, count } = await postBuildQuery(type, keyword, (ls.page - 1) * ls.size, ls.page * ls.size - 1));
+        if (token !== st.token) return;
+      }
+      if (error) { console.error('게시글 목록 조회 오류:', error); st.rows = []; st.total = 0; st.err = true; return; }
+      st.rows = data || []; st.total = count || 0; st.err = false;
+    }
+
+    async function postFetchDetail(id) {
+      const client = getSupabaseClient();
+      if (!client) return null;
+      const { data } = await client.from('wbs_gen_posts').select('*').eq('id', id).maybeSingle();
+      return data || null;
+    }
+
+    // 화면 이동·프로젝트 전환 후 공통으로 호출(renderReqPage와 같은 구조, DF-034 경쟁 상태 방지 패턴 포함)
+    async function renderPostPage(type) {
+      const st = _post[type];
+      const listView = postEl(type, 'ListView');
+      if (!listView) return; // 페이지가 아직 렌더링되지 않은 시점
+      const projectId = _currentProject ? _currentProject.id : null;
+      const isProjectChange = st.loadedProjectId !== projectId;
+      if (isProjectChange) {
+        resetListPage('post-' + type);
+        st.selectedId = null; st.mode = 'list'; st.detail = null;
+        const kwEl = postEl(type, 'SearchKeyword'); if (kwEl) kwEl.value = '';
+      }
+      if (!projectId) {
+        st.loadedProjectId = null; st.rows = []; st.total = 0;
+        renderPostBody(type);
+        return;
+      }
+      renderPostBody(type, true); // 불러오는 중 표시
+      await postLoadList(type);
+      if (!_currentProject || _currentProject.id !== projectId) return; // 그 사이 프로젝트 전환됨
+      st.loadedProjectId = projectId;
+      renderPostBody(type);
+      if (isProjectChange) {
+        await applyLinkItemParam('p-' + type, async id => {
+          const row = await postFetchDetail(id);
+          return (row && row.project_id === projectId) ? row : null;
+        }, id => selectPost(type, id));
+      }
+    }
+
+    function renderPostBody(type, loading) {
+      const st = _post[type];
+      const listView = postEl(type, 'ListView');
+      const detailView = postEl(type, 'DetailView');
+      if (st.mode === 'list') {
+        listView.hidden = false; detailView.hidden = true;
+        renderPostList(type, loading);
+      } else {
+        listView.hidden = true; detailView.hidden = false;
+        renderPostDetailBody(type);
+      }
+    }
+
+    function renderPostList(type, loading) {
+      const st = _post[type];
+      const tbody = postEl(type, 'TableBody');
+      const summary = postEl(type, 'CountSummary');
+      if (!_currentProject) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">프로젝트를 먼저 선택해 주세요.</td></tr>';
+        summary.textContent = '';
+        return;
+      }
+      if (loading) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">불러오는 중…</td></tr>';
+        summary.textContent = '';
+        return;
+      }
+      if (st.err) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">목록을 불러오지 못했습니다. 다시 시도해 주세요.</td></tr>';
+        summary.textContent = '';
+        return;
+      }
+      const keyword = (postEl(type, 'SearchKeyword')?.value || '').trim();
+      summary.textContent = `총 ${st.total}건`;
+      renderListControls('post-' + type, tbody.closest('.table-wrap'), st.total, () => renderPostPage(type));
+      if (st.rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">${keyword ? '검색 결과가 없습니다. 검색어를 확인해 주세요.' : ('등록된 ' + POST_BOARD_LABEL[type] + '이(가) 없습니다. 작성 버튼을 눌러 등록해 주세요.')}</td></tr>`;
+        return;
+      }
+      const offset = listOffset('post-' + type);
+      tbody.innerHTML = st.rows.map((r, i) => `
+        <tr>
+          <td>${offset + i + 1}</td>
+          <td class="post-title-cell" onclick="selectPost('${type}', ${r.id})">${esc(r.title)}</td>
+          <td>-</td>
+          <td>${fmtSavedAt(r.created_at)}</td>
+          <td>${r.views}</td>
+        </tr>`).join('');
+    }
+
+    let _postSearchTimer = null;
+    function onPostSearchInput(type) {
+      clearTimeout(_postSearchTimer);
+      _postSearchTimer = setTimeout(() => { resetListPage('post-' + type); renderPostPage(type); }, 250);
+    }
+    function resetPostFilter(type) {
+      clearTimeout(_postSearchTimer);
+      const kw = postEl(type, 'SearchKeyword'); if (kw) kw.value = '';
+      resetListPage('post-' + type);
+      renderPostPage(type);
+    }
+
+    // 활성 게시글 상세 열기 성공 시에만 조회수 1 증가. 재선택·재렌더링·오류·비활성 조회에는 증가하지 않음(02 설계서 B절 설계안)
+    async function selectPost(type, id) {
+      const st = _post[type];
+      if (!Number.isInteger(id)) return;
+      if (st.mode === 'view' && st.selectedId === id && st.detail) return; // 이미 열람 중인 항목 — 중복 증가 방지
+      st.selectedId = id; st.mode = 'view'; st.detail = null;
+      renderPostBody(type);
+      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); backToPostList(type); return; }
+      const { data, error } = await client.from('wbs_gen_posts').select('*').eq('id', id).maybeSingle();
+      if (st.selectedId !== id) return; // 그 사이 다른 항목으로 이동
+      if (error || !data) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); backToPostList(type); return; }
+      st.detail = data;
+      const isActive = _currentProject && _currentProject.is_active !== false;
+      if (isActive) {
+        const { data: upd } = await client.from('wbs_gen_posts').update({ views: data.views + 1 }).eq('id', id).select('views').maybeSingle();
+        if (upd && st.selectedId === id) {
+          st.detail.views = upd.views;
+          const row = st.rows.find(r => r.id === id); if (row) row.views = upd.views;
+        }
+      }
+      if (st.selectedId === id) renderPostBody(type);
+    }
+
+    function backToPostList(type) {
+      const st = _post[type];
+      st.mode = 'list'; st.selectedId = null; st.detail = null;
+      updateShareLinkParams(_currentProject ? _currentProject.id : null, null);
+      renderPostPage(type); // 검색어·페이지는 유지한 채 다시 불러옴(목록 복귀 시 조회수 등 최신화)
+    }
+
+    function renderPostDetailBody(type) {
+      const st = _post[type];
+      const box = postEl(type, 'DetailBody');
+      st.editor = null; st.viewEditor = null; // 이전 모드의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
+      if (st.mode === 'add') { renderPostForm(type, null); return; }
+      if (!st.detail) { box.innerHTML = '<div class="post-detail-empty">불러오는 중…</div>'; return; }
+      if (st.mode === 'edit') { renderPostForm(type, st.detail); return; }
+      renderPostView(type, st.detail);
+    }
+
+    // 기존 ensureMailEditor와 같은 Quill 2.0.3 Snow 설정이되, 메일과는 분리된 인스턴스(02 설계서 B절)
+    function postEnsureEditor(type) {
+      const st = _post[type];
+      if (st.editor) return st.editor;
+      const el = postEl(type, 'FormBody');
+      if (!el || !window.Quill) return null;
+      st.editor = new Quill(el, {
+        theme: 'snow',
+        placeholder: '내용을 입력해 주세요',
+        modules: {
+          toolbar: [
+            [{ header: [1, 2, 3, false] }],
+            ['bold', 'italic', 'underline', 'strike'],
+            [{ color: [] }, { background: [] }],
+            [{ list: 'ordered' }, { list: 'bullet' }],
+            [{ align: [] }],
+            ['link', 'clean']
+          ]
+        }
+      });
+      return st.editor;
+    }
+    function postEnsureViewEditor(type) {
+      const st = _post[type];
+      if (st.viewEditor) return st.viewEditor;
+      const el = postEl(type, 'ViewBody');
+      if (!el || !window.Quill) return null;
+      st.viewEditor = new Quill(el, { theme: 'snow', readOnly: true, modules: { toolbar: false } });
+      return st.viewEditor;
+    }
+
+    function renderPostView(type, row) {
+      const box = postEl(type, 'DetailBody');
+      box.innerHTML = `
+        <div class="post-detail-head">
+          <div class="post-detail-head-info">
+            <h2 class="post-detail-title">${esc(row.title)}</h2>
+            <div class="post-detail-meta">
+              <span>등록일 ${fmtSavedAt(row.created_at)}</span>
+              <span>조회수 ${row.views}</span>
+            </div>
+          </div>
+          <div class="post-detail-actions">
+            <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
+            <button class="btn btn-secondary btn-row" type="button" onclick="copyPostLink('${type}', ${row.id})">링크 복사</button>
+            <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
+            <button class="btn btn-secondary btn-row" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete btn-row" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+          </div>
+        </div>
+        <div class="post-detail-body">
+          <div class="post-view-body" id="post${postCap(type)}ViewBody"></div>
+          <div class="post-attach-section">
+            <div class="post-attach-title">첨부파일</div>
+            <div class="post-attach-empty">첨부파일이 없습니다.</div>
+          </div>
+        </div>`;
+      const editor = postEnsureViewEditor(type);
+      if (editor) editor.setContents(row.body_delta && row.body_delta.ops ? row.body_delta : { ops: [{ insert: '\n' }] });
+    }
+
+    function startPostEdit(type) {
+      if (blockIfInactive(`비활성 프로젝트는 읽기 전용이라 ${POST_BOARD_LABEL[type]}을(를) 수정할 수 없습니다.`)) return;
+      _post[type].mode = 'edit';
+      renderPostBody(type);
+    }
+    function onClickPostAdd(type) {
+      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
+      if (blockIfInactive(`비활성 프로젝트는 읽기 전용이라 ${POST_BOARD_LABEL[type]}을(를) 작성할 수 없습니다.`)) return;
+      const st = _post[type];
+      st.mode = 'add'; st.selectedId = null; st.detail = null;
+      renderPostBody(type);
+    }
+
+    function renderPostForm(type, row) {
+      const box = postEl(type, 'DetailBody');
+      const isAdd = !row;
+      box.innerHTML = `
+        <h2 class="post-detail-title">${isAdd ? (POST_BOARD_LABEL[type] + ' 작성') : (POST_BOARD_LABEL[type] + ' 수정')}</h2>
+        <div class="post-form-field">
+          <label class="post-form-label" for="post${postCap(type)}FormTitle">제목<span class="required">*</span></label>
+          <input class="form-control" id="post${postCap(type)}FormTitle" value="${esc(isAdd ? '' : row.title)}" placeholder="제목을 입력하세요">
+        </div>
+        <div class="post-form-field">
+          <label class="post-form-label">내용</label>
+          <div class="post-edit-body-editor" id="post${postCap(type)}FormBody"></div>
+        </div>
+        <div class="post-attach-section">
+          <div class="post-attach-title">첨부파일</div>
+          <div class="post-attach-empty">첨부파일 추가는 이후 단계에서 제공됩니다.</div>
+        </div>
+        <div class="post-edit-actions">
+          <button class="btn btn-secondary" type="button" onclick="cancelPostForm('${type}')">취소</button>
+          <button class="btn btn-critical-primary" type="button" onclick="savePostForm('${type}', ${isAdd ? 'null' : row.id})">저장</button>
+        </div>`;
+      const editor = postEnsureEditor(type);
+      if (editor) editor.setContents(row && row.body_delta && row.body_delta.ops ? row.body_delta : { ops: [{ insert: '\n' }] });
+      setTimeout(() => postEl(type, 'FormTitle')?.focus(), 30);
+    }
+
+    function postFormIsDirty(type, row) {
+      const baseTitle = row ? row.title : '';
+      const curTitle = (postEl(type, 'FormTitle')?.value || '').trim();
+      if (curTitle !== (baseTitle || '').trim()) return true;
+      const editor = _post[type].editor;
+      const baseText = (row ? (row.body_text || '') : '').trim();
+      const curText = editor ? editor.getText().trim() : '';
+      return curText !== baseText;
+    }
+
+    async function cancelPostForm(type) {
+      const st = _post[type];
+      const row = st.mode === 'edit' ? st.detail : null;
+      if (postFormIsDirty(type, row)) {
+        const ok = await confirmDialog('저장하지 않은 변경 내용이 있습니다. 취소하시겠습니까?', { title: '변경 내용 취소', okLabel: '취소', okClass: 'btn-delete' });
+        if (!ok) return;
+      }
+      if (row) { st.mode = 'view'; } else { st.mode = 'list'; st.selectedId = null; }
+      renderPostBody(type);
+    }
+
+    async function savePostForm(type, id) {
+      const title = (postEl(type, 'FormTitle')?.value || '').trim();
+      if (!title) { showToast('제목을 입력해 주세요.', 'err'); return; }
+      const st = _post[type];
+      const editor = st.editor;
+      const bodyDelta = editor ? editor.getContents() : { ops: [] };
+      const bodyText = editor ? editor.getText().trim() : '';
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      const isAdd = id == null;
+      try {
+        if (isAdd) {
+          const { data, error } = await client.from('wbs_gen_posts').insert({
+            project_id: _currentProject.id, board_type: type, title, body_delta: bodyDelta, body_text: bodyText
+          }).select('*').single();
+          if (error) throw error;
+          st.selectedId = data.id; st.detail = data; st.mode = 'view';
+          showToast(`${POST_BOARD_LABEL[type]}을(를) 등록했습니다.`, 'ok');
+        } else {
+          const { data, error } = await client.from('wbs_gen_posts').update({
+            title, body_delta: bodyDelta, body_text: bodyText, updated_at: new Date().toISOString()
+          }).eq('id', id).select('*').single();
+          if (error) throw error;
+          st.detail = data; st.mode = 'view';
+          showToast(`${POST_BOARD_LABEL[type]}을(를) 수정했습니다.`, 'ok');
+        }
+      } catch (e) {
+        console.error('게시글 저장 오류:', e);
+        showToast('저장 중 오류가 발생했습니다.', 'err');
+        return; // 저장 실패 시 입력 유지(02 설계서 B절 설계안)
+      }
+      renderPostBody(type);
+      updateShareLinkParams(_currentProject.id, st.selectedId);
+    }
+
+    async function onClickPostDelete(type) {
+      if (blockIfInactive(`비활성 프로젝트는 읽기 전용이라 ${POST_BOARD_LABEL[type]}을(를) 삭제할 수 없습니다.`)) return;
+      const st = _post[type];
+      const row = st.detail;
+      if (!row) return;
+      const ok = await confirmDialog(`'${row.title}'을(를) 삭제하시겠습니까? 첨부파일이 있으면 함께 삭제되며 복구할 수 없습니다.`, { title: POST_BOARD_LABEL[type] + ' 삭제', okLabel: '삭제', okClass: 'btn-delete' });
+      if (!ok) return;
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      try {
+        const { error } = await client.from('wbs_gen_posts').delete().eq('id', row.id);
+        if (error) throw error;
+      } catch (e) {
+        console.error('게시글 삭제 오류:', e);
+        showToast('삭제 중 오류가 발생했습니다.', 'err');
+        return;
+      }
+      showToast(`${POST_BOARD_LABEL[type]}을(를) 삭제했습니다.`, 'ok');
+      backToPostList(type);
+    }
+
+    async function copyPostLink(type, id) {
+      const url = buildShareLink('p-' + type, id);
+      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
+      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
+      catch (e) { copyFallbackDialog(url, POST_BOARD_LABEL[type] + ' 링크'); }
+    }
 
     /* ===================== 토스트 ===================== */
     // 가이드 5.9: 우측 상단 토스트. 성공·정보는 3초 후 자동으로 닫히고 오류는 사용자가 닫을 때까지 유지합니다.
@@ -3446,7 +3817,7 @@
       document.getElementById('saveBar').classList.remove('visible');
       initFilters(); renderAll();
       resetMemberFilter();
-      updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage();
+      updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage(); renderPostPage('weekly'); renderPostPage('minutes');
       getCombinedHistoryList().then(all => {
         const latest = all
           .filter(r => r.wbsDate && parseDate(r.wbsDate))
@@ -3566,7 +3937,7 @@
           TODAY = startOfDay(new Date());
           document.getElementById('saveBar').classList.remove('visible');
           initFilters(); renderAll();
-          updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage();
+          updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage(); renderPostPage('weekly'); renderPostPage('minutes');
         }
         renderProjectList();
       });
@@ -3691,7 +4062,7 @@
         if (!linkProjectId || !client) { fallback(); return; }
         client.from('wbs_gen_projects').select('*').eq('id', linkProjectId).maybeSingle()
           .then(({ data: proj }) => {
-            if (!proj) { showToast('링크의 프로젝트를 찾을 수 없습니다.', 'err'); fallback(); return; }
+            if (!proj) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); fallback(); return; }
             afterProjectLoaded(proj, null);   // WBS 분석 id는 이 링크와 무관하므로 전달하지 않음
           }).catch(() => fallback());
       }

@@ -113,6 +113,20 @@
           <span class="nav-count" id="navCountReq" hidden>0</span>
         </div>
 
+        <div class="nav-item" data-page="p-weekly" title="주간보고서">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16v16H4z" /><path d="M8 8h8M8 12h8M8 16h5" />
+          </svg>
+          <span class="nav-label">주간보고서</span>
+        </div>
+
+        <div class="nav-item" data-page="p-minutes" title="회의록">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3h8l4 4v14H4V3z" /><path d="M16 3v4h4" /><path d="M8 13h8M8 17h5" />
+          </svg>
+          <span class="nav-label">회의록</span>
+        </div>
+
         <div class="nav-section open" data-section="admin">
           <button type="button" class="nav-section-toggle" data-section-toggle="admin" aria-expanded="true" aria-controls="navSectionBody-admin">
             <span class="nav-section-label">관리자 전용 서비스</span>
@@ -490,6 +504,76 @@
           </div>
         </div>
       </div>
+
+      <!-- ================= 주간보고서(4단계) ================= -->
+      <section class="page" id="p-weekly">
+        <div class="page-header">
+          <h1 class="page-title">주간보고서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">주간보고서</li>
+          </ol>
+        </div>
+
+        <div class="card post-list-view" id="postWeeklyListView">
+          <div class="card-header post-toolbar">
+            <div class="filter-row">
+              <input type="text" id="postWeeklySearchKeyword" placeholder="제목·내용 검색" aria-label="주간보고서 검색" oninput="onPostSearchInput('weekly', this.value)">
+              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="resetPostFilter('weekly')">초기화</button>
+              <span class="post-count-summary" id="postWeeklyCountSummary"></span>
+            </div>
+            <button class="btn btn-critical-primary post-toolbar-actions" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              작성
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table post-table">
+              <thead><tr><th style="width:60px">No</th><th>제목</th><th style="width:100px">첨부파일</th><th style="width:130px">등록일</th><th style="width:90px">조회수</th></tr></thead>
+              <tbody id="postWeeklyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card post-detail-view" id="postWeeklyDetailView" hidden>
+          <div id="postWeeklyDetailBody"></div>
+        </div>
+      </section>
+
+      <!-- ================= 회의록(4단계) ================= -->
+      <section class="page" id="p-minutes">
+        <div class="page-header">
+          <h1 class="page-title">회의록</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">회의록</li>
+          </ol>
+        </div>
+
+        <div class="card post-list-view" id="postMinutesListView">
+          <div class="card-header post-toolbar">
+            <div class="filter-row">
+              <input type="text" id="postMinutesSearchKeyword" placeholder="제목·내용 검색" aria-label="회의록 검색" oninput="onPostSearchInput('minutes', this.value)">
+              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="resetPostFilter('minutes')">초기화</button>
+              <span class="post-count-summary" id="postMinutesCountSummary"></span>
+            </div>
+            <button class="btn btn-critical-primary post-toolbar-actions" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              작성
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table post-table">
+              <thead><tr><th style="width:60px">No</th><th>제목</th><th style="width:100px">첨부파일</th><th style="width:130px">등록일</th><th style="width:90px">조회수</th></tr></thead>
+              <tbody id="postMinutesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card post-detail-view" id="postMinutesDetailView" hidden>
+          <div id="postMinutesDetailBody"></div>
+        </div>
+      </section>
 
       <!-- ================= WBS 업데이트 ================= -->
       <section class="page" id="p-upload">
