@@ -1381,6 +1381,17 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-attach-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
 .post-attach-title { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
 .post-attach-empty { font-size: 13px; color: var(--text-placeholder); }
+.post-attach-actions { margin-bottom: 8px; }
+.post-attach-list, .post-attach-edit-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.post-attach-list li, .post-attach-edit-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border-divider); border-radius: var(--radius-sm); font-size: 13px; }
+.post-attach-list a { color: var(--primary-blue); text-decoration: none; word-break: break-all; }
+.post-attach-list a:hover { text-decoration: underline; }
+.post-attach-name { word-break: break-all; }
+.post-attach-size { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.post-attach-status { font-size: 12px; color: var(--text-muted); margin-left: auto; }
+.post-attach-dropzone { border: 1px dashed var(--border-divider); border-radius: var(--radius-md); padding: 20px; text-align: center; font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+.post-attach-dropzone.drag-over { border-color: var(--primary-blue); background: var(--primary-light); }
+.link-btn { background: none; border: none; padding: 0; color: var(--primary-blue); text-decoration: underline; cursor: pointer; font: inherit; }
 
 .post-form-field { margin-bottom: 16px; }
 .post-form-label { display: block; font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
@@ -1397,7 +1408,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .breadcrumb, .page-tools, .btn, button, select, .save-bar, .upload-zone, .hist-toolbar, .list-controls, .pagination-controls,
   .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions, .inactive-project-banner,
   .req-action-row, .req-tree-tools, .req-tree-restore, .req-detail-actions, .req-edit-actions,
-  .post-toolbar-actions, .post-detail-actions, .post-edit-actions { display: none !important; }
+  .post-toolbar-actions, .post-detail-actions, .post-edit-actions, .post-attach-actions { display: none !important; }
   .app-container { display: block !important; }
   .main-content { padding: 0 !important; width: auto !important; }
   .page.on { animation: none !important; gap: 10px; }

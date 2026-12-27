@@ -776,6 +776,7 @@
       if (matched) {
         _authed = true;
         try { sessionStorage.setItem(AUTH_SESSION_KEY, '1'); } catch (e) {}
+        runFileJanitor(); // 관리자 접속 시 고아 첨부파일 정리(백엔드 서버 없이 브라우저가 대신 처리, 운영 결정)
         const targetPage = _pendingPage;
         const callback = _authCallback;
         _pendingPage = '';
@@ -2388,8 +2389,16 @@
     const POST_BOARD_LABEL = { weekly: '주간보고서', minutes: '회의록' };
     // 보드 종류별 상태를 하나의 객체로 관리(요구사항 명세서와 달리 전체 목록을 메모리에 두지 않고 서버 페이징을 씀)
     function postBlankState() {
-      return { rows: [], total: 0, loadedProjectId: null, selectedId: null, mode: 'list', detail: null, err: false, token: 0, editor: null, viewEditor: null };
+      return {
+        rows: [], total: 0, loadedProjectId: null, selectedId: null, mode: 'list', detail: null, err: false, token: 0, editor: null, viewEditor: null,
+        detailAttachments: [], attachExisting: [], attachRemovedIds: new Set(), attachPending: []
+      };
     }
+    // 첨부파일(5단계): 실제 파일은 Storage 버킷에, DB(wbs_gen_attachments)는 경로만 가진다
+    const ATTACH_BUCKET = 'wbs-gen-attachments';
+    const ATTACH_MAX_BYTES = 20 * 1024 * 1024; // 확인 필요 — 대시보드 전역 한도 확인 후 100MB로 상향 예정
+    const ATTACH_MAX_COUNT = 10;
+    const ATTACH_ALLOWED_EXT = ['hwp', 'hwpx', 'docx', 'xlsx', 'pptx', 'pdf', 'zip', 'jpg', 'jpeg', 'png'];
     const _post = { weekly: postBlankState(), minutes: postBlankState() };
 
     function postCap(type) { return type === 'weekly' ? 'Weekly' : 'Minutes'; }
@@ -2425,6 +2434,15 @@
       }
       if (error) { console.error('게시글 목록 조회 오류:', error); st.rows = []; st.total = 0; st.err = true; return; }
       st.rows = data || []; st.total = count || 0; st.err = false;
+      // 목록 "첨부파일" 칸의 개수 표시 — 행마다 따로 묻지 않고 이번 쪽 전체를 한 번에 조회
+      if (st.rows.length) {
+        const ids = st.rows.map(r => r.id);
+        const { data: attRows } = await client.from('wbs_gen_attachments').select('post_id').in('post_id', ids);
+        const counts = {};
+        (attRows || []).forEach(a => { counts[a.post_id] = (counts[a.post_id] || 0) + 1; });
+        if (token !== st.token) return;
+        st.rows.forEach(r => { r.attach_count = counts[r.id] || 0; });
+      }
     }
 
     async function postFetchDetail(id) {
@@ -2432,6 +2450,53 @@
       if (!client) return null;
       const { data } = await client.from('wbs_gen_posts').select('*').eq('id', id).maybeSingle();
       return data || null;
+    }
+
+    async function postFetchAttachments(postId) {
+      const client = getSupabaseClient();
+      if (!client) return [];
+      const { data, error } = await client.from('wbs_gen_attachments').select('*').eq('post_id', postId).order('sort_order', { ascending: true });
+      if (error) { console.error('첨부 목록 조회 오류:', error); return []; }
+      return data || [];
+    }
+
+    function attachExt(name) { const m = /\.([a-z0-9]+)$/i.exec(String(name || '').trim()); return m ? m[1].toLowerCase() : ''; }
+    function attachIsAllowed(file) { return ATTACH_ALLOWED_EXT.includes(attachExt(file.name)); }
+    function formatBytes(n) {
+      if (n == null) return '-';
+      if (n < 1024) return n + 'B';
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + 'KB';
+      return (n / 1024 / 1024).toFixed(1) + 'MB';
+    }
+    async function attachUploadFile(projectId, file) {
+      const client = getSupabaseClient();
+      const key = `${projectId}/${crypto.randomUUID()}-${reqSafeFileName(file.name)}`;
+      const { error } = await client.storage.from(ATTACH_BUCKET).upload(key, file, { contentType: file.type || undefined, upsert: false });
+      if (error) throw error;
+      return key;
+    }
+    // 공개 고정 주소를 쓰지 않고, 내려받을 때마다 짧게 유효한 서명 URL을 새로 만든다(03 설계서 5장)
+    // download 옵션으로 Content-Disposition을 지정하지 않으면 다른 출처(Storage 도메인) 주소라 <a download>이 무시되어 탭 이동만 일어난다
+    async function attachSignedUrl(objectKey, downloadName) {
+      const client = getSupabaseClient();
+      const { data, error } = await client.storage.from(ATTACH_BUCKET).createSignedUrl(objectKey, 60, downloadName ? { download: downloadName } : undefined);
+      if (error) throw error;
+      return data.signedUrl;
+    }
+
+    // 게시글·첨부 삭제(완전 삭제 포함)로 남은 실제 파일을 정리 — 백엔드가 없어 관리자 접속 시 브라우저가 맡음(운영 결정, 확인 필요: 닫힌 탭의 업로드 중 고아 파일은 다루지 않음)
+    async function runFileJanitor() {
+      const client = getSupabaseClient();
+      if (!client) return;
+      try {
+        const { data: jobs } = await client.from('wbs_gen_file_jobs').select('*').eq('status', 'pending').order('id', { ascending: true }).limit(20);
+        for (const job of (jobs || [])) {
+          const { error } = await client.storage.from(ATTACH_BUCKET).remove([job.object_key]);
+          await client.from('wbs_gen_file_jobs').update({
+            status: error ? 'failed' : 'done', attempts: job.attempts + 1, processed_at: new Date().toISOString()
+          }).eq('id', job.id);
+        }
+      } catch (e) { console.error('첨부파일 정리 작업 오류:', e); }
     }
 
     // 화면 이동·프로젝트 전환 후 공통으로 호출(renderReqPage와 같은 구조, DF-034 경쟁 상태 방지 패턴 포함)
@@ -2508,7 +2573,7 @@
         <tr>
           <td>${offset + i + 1}</td>
           <td class="post-title-cell" onclick="selectPost('${type}', ${r.id})">${esc(r.title)}</td>
-          <td>-</td>
+          <td>${r.attach_count ? r.attach_count : '-'}</td>
           <td>${fmtSavedAt(r.created_at)}</td>
           <td>${r.views}</td>
         </tr>`).join('');
@@ -2540,6 +2605,8 @@
       if (st.selectedId !== id) return; // 그 사이 다른 항목으로 이동
       if (error || !data) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); backToPostList(type); return; }
       st.detail = data;
+      st.detailAttachments = await postFetchAttachments(id);
+      if (st.selectedId !== id) return;
       const isActive = _currentProject && _currentProject.is_active !== false;
       if (isActive) {
         const { data: upd } = await client.from('wbs_gen_posts').update({ views: data.views + 1 }).eq('id', id).select('views').maybeSingle();
@@ -2621,17 +2688,54 @@
         <div class="post-detail-body">
           <div class="post-view-body" id="post${postCap(type)}ViewBody"></div>
           <div class="post-attach-section">
-            <div class="post-attach-title">첨부파일</div>
-            <div class="post-attach-empty">첨부파일이 없습니다.</div>
+            <div class="post-attach-title">첨부파일${_post[type].detailAttachments.length ? ` (${_post[type].detailAttachments.length}개)` : ''}</div>
+            ${renderPostAttachViewList(type)}
           </div>
         </div>`;
       const editor = postEnsureViewEditor(type);
       if (editor) editor.setContents(row.body_delta && row.body_delta.ops ? row.body_delta : { ops: [{ insert: '\n' }] });
     }
 
+    function renderPostAttachViewList(type) {
+      const list = _post[type].detailAttachments || [];
+      if (!list.length) return '<div class="post-attach-empty">첨부파일이 없습니다.</div>';
+      return `
+        <div class="post-attach-actions"><button class="btn btn-secondary btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
+        <ul class="post-attach-list">
+          ${list.map(a => `<li>
+              <a href="#" onclick="downloadOneAttachment('${type}', ${a.id}); return false;">${esc(a.original_name)}</a>
+              <span class="post-attach-size">${formatBytes(a.byte_size)}</span>
+            </li>`).join('')}
+        </ul>`;
+    }
+
+    async function downloadOneAttachment(type, attachId) {
+      const att = (_post[type].detailAttachments || []).find(a => a.id === attachId);
+      if (!att) return;
+      try {
+        const url = await attachSignedUrl(att.object_key, att.original_name);
+        const a = document.createElement('a');
+        a.href = url; a.download = att.original_name; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      } catch (e) {
+        console.error('첨부 다운로드 오류:', e);
+        showToast(`다운로드 중 오류가 발생했습니다: ${att.original_name}`, 'err');
+      }
+    }
+    // 대용량을 한꺼번에 메모리에 올리지 않도록 한 건씩 순서대로 내려받는다(03 설계서 5장)
+    async function downloadAllAttachments(type) {
+      const list = _post[type].detailAttachments || [];
+      for (const att of list) {
+        await downloadOneAttachment(type, att.id);
+        await new Promise(r => setTimeout(r, 400));
+      }
+    }
+
     function startPostEdit(type) {
       if (blockIfInactive(`비활성 프로젝트는 읽기 전용이라 ${POST_BOARD_LABEL[type]}을(를) 수정할 수 없습니다.`)) return;
-      _post[type].mode = 'edit';
+      const st = _post[type];
+      st.attachExisting = st.detailAttachments || []; st.attachRemovedIds = new Set(); st.attachPending = [];
+      st.mode = 'edit';
       renderPostBody(type);
     }
     function onClickPostAdd(type) {
@@ -2639,6 +2743,7 @@
       if (blockIfInactive(`비활성 프로젝트는 읽기 전용이라 ${POST_BOARD_LABEL[type]}을(를) 작성할 수 없습니다.`)) return;
       const st = _post[type];
       st.mode = 'add'; st.selectedId = null; st.detail = null;
+      st.attachExisting = []; st.attachRemovedIds = new Set(); st.attachPending = [];
       renderPostBody(type);
     }
 
@@ -2657,7 +2762,7 @@
         </div>
         <div class="post-attach-section">
           <div class="post-attach-title">첨부파일</div>
-          <div class="post-attach-empty">첨부파일 추가는 이후 단계에서 제공됩니다.</div>
+          <div id="post${postCap(type)}AttachBox"></div>
         </div>
         <div class="post-edit-actions">
           <button class="btn btn-secondary" type="button" onclick="cancelPostForm('${type}')">취소</button>
@@ -2665,17 +2770,118 @@
         </div>`;
       const editor = postEnsureEditor(type);
       if (editor) editor.setContents(row && row.body_delta && row.body_delta.ops ? row.body_delta : { ops: [{ insert: '\n' }] });
+      renderPostAttachEditor(type);
       setTimeout(() => postEl(type, 'FormTitle')?.focus(), 30);
     }
 
+    // 첨부파일 추가·수정 화면 — 기존 유지분(제거 표시 가능) + 신규 업로드 중인 파일(진행 상태·재시도·제거)
+    function renderPostAttachEditor(type) {
+      const st = _post[type];
+      const box = postEl(type, 'AttachBox');
+      if (!box) return;
+      const kept = st.attachExisting.filter(a => !st.attachRemovedIds.has(a.id));
+      const total = kept.length + st.attachPending.length;
+      box.innerHTML = `
+        <div class="post-attach-dropzone" id="post${postCap(type)}Dropzone">
+          파일을 끌어다 놓거나 <button type="button" class="link-btn" onclick="document.getElementById('post${postCap(type)}FileInput').click()">선택</button>하세요
+          <div class="form-hint">HWP·HWPX·DOCX·XLSX·PPTX·PDF·ZIP·JPG·JPEG·PNG, 파일당 ${formatBytes(ATTACH_MAX_BYTES)} 이하, 최대 ${ATTACH_MAX_COUNT}개(현재 ${total}개)</div>
+        </div>
+        <input type="file" id="post${postCap(type)}FileInput" multiple hidden onchange="onPostFilesSelected('${type}', this.files)">
+        ${(kept.length || st.attachPending.length) ? `<ul class="post-attach-edit-list">
+          ${kept.map(a => `<li>
+              <span class="post-attach-name">${esc(a.original_name)}</span>
+              <span class="post-attach-size">${formatBytes(a.byte_size)}</span>
+              <button type="button" class="btn btn-secondary btn-row" onclick="removeExistingAttachment('${type}', ${a.id})">제거</button>
+            </li>`).join('')}
+          ${st.attachPending.map((p, i) => `<li>
+              <span class="post-attach-name">${esc(p.original_name)}</span>
+              <span class="post-attach-size">${formatBytes(p.byte_size)}</span>
+              <span class="post-attach-status">${p.status === 'uploading' ? '업로드 중…' : p.status === 'error' ? ('실패: ' + esc(p.error || '')) : '완료'}</span>
+              ${p.status === 'error' ? `<button type="button" class="btn btn-secondary btn-row" onclick="retryPendingAttachment('${type}', ${i})">다시 시도</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-row" onclick="removePendingAttachment('${type}', ${i})">제거</button>
+            </li>`).join('')}
+        </ul>` : ''}`;
+      const dz = postEl(type, 'Dropzone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('drag-over');
+        addPostFiles(type, Array.from(e.dataTransfer?.files || []));
+      });
+    }
+
+    function onPostFilesSelected(type, fileList) {
+      addPostFiles(type, Array.from(fileList || []));
+      const input = postEl(type, 'FileInput'); if (input) input.value = '';
+    }
+
+    function addPostFiles(type, files) {
+      const st = _post[type];
+      const kept = st.attachExisting.filter(a => !st.attachRemovedIds.has(a.id)).length;
+      let total = kept + st.attachPending.length;
+      for (const file of files) {
+        if (total >= ATTACH_MAX_COUNT) { showToast(`첨부파일은 최대 ${ATTACH_MAX_COUNT}개까지 올릴 수 있습니다.`, 'err'); break; }
+        if (!attachIsAllowed(file)) { showToast(`허용하지 않는 형식입니다: ${file.name}`, 'err'); continue; }
+        if (file.size > ATTACH_MAX_BYTES) { showToast(`${file.name} 파일이 ${formatBytes(ATTACH_MAX_BYTES)}를 넘습니다.`, 'err'); continue; }
+        const entry = { file, original_name: file.name, byte_size: file.size, content_type: file.type || null, status: 'uploading', object_key: null, error: null };
+        st.attachPending.push(entry);
+        total++;
+        uploadPendingAttachment(type, entry);
+      }
+      renderPostAttachEditor(type);
+    }
+
+    async function uploadPendingAttachment(type, entry) {
+      try {
+        entry.object_key = await attachUploadFile(_currentProject.id, entry.file);
+        entry.status = 'done';
+      } catch (e) {
+        entry.status = 'error';
+        entry.error = e?.message || String(e);
+      }
+      renderPostAttachEditor(type);
+    }
+    function retryPendingAttachment(type, idx) {
+      const entry = _post[type].attachPending[idx];
+      if (!entry) return;
+      entry.status = 'uploading'; entry.error = null;
+      renderPostAttachEditor(type);
+      uploadPendingAttachment(type, entry);
+    }
+    // 저장 전 제거 — 이미 Storage에 올라간 파일이면 그 자리에서 바로 지운다(임시 파일 방치 방지)
+    async function removePendingAttachment(type, idx) {
+      const st = _post[type];
+      const entry = st.attachPending[idx];
+      if (!entry) return;
+      if (entry.object_key) { try { await getSupabaseClient().storage.from(ATTACH_BUCKET).remove([entry.object_key]); } catch (e) {} }
+      st.attachPending.splice(idx, 1);
+      renderPostAttachEditor(type);
+    }
+    function removeExistingAttachment(type, id) {
+      _post[type].attachRemovedIds.add(id);
+      renderPostAttachEditor(type);
+    }
+
     function postFormIsDirty(type, row) {
+      const st = _post[type];
+      if (st.attachPending.length > 0 || st.attachRemovedIds.size > 0) return true;
       const baseTitle = row ? row.title : '';
       const curTitle = (postEl(type, 'FormTitle')?.value || '').trim();
       if (curTitle !== (baseTitle || '').trim()) return true;
-      const editor = _post[type].editor;
+      const editor = st.editor;
       const baseText = (row ? (row.body_text || '') : '').trim();
       const curText = editor ? editor.getText().trim() : '';
       return curText !== baseText;
+    }
+
+    // 이번에 올렸지만 저장하지 않은 임시 파일을 정리(03 설계서 5장 "취소·만료된 임시 파일을 정리한다")
+    async function cleanupPendingAttachments(type) {
+      const st = _post[type];
+      const client = getSupabaseClient();
+      for (const p of st.attachPending) {
+        if (p.object_key && client) { try { await client.storage.from(ATTACH_BUCKET).remove([p.object_key]); } catch (e) {} }
+      }
+      st.attachPending = []; st.attachRemovedIds = new Set();
     }
 
     async function cancelPostForm(type) {
@@ -2685,41 +2891,66 @@
         const ok = await confirmDialog('저장하지 않은 변경 내용이 있습니다. 취소하시겠습니까?', { title: '변경 내용 취소', okLabel: '취소', okClass: 'btn-delete' });
         if (!ok) return;
       }
+      await cleanupPendingAttachments(type);
       if (row) { st.mode = 'view'; } else { st.mode = 'list'; st.selectedId = null; }
       renderPostBody(type);
     }
 
     async function savePostForm(type, id) {
+      const st = _post[type];
+      if (st.attachPending.some(p => p.status === 'uploading')) { showToast('첨부파일 업로드가 끝날 때까지 기다려 주세요.', 'err'); return; }
+      if (st.attachPending.some(p => p.status === 'error')) { showToast('업로드 실패한 첨부파일을 재시도하거나 제거한 뒤 저장해 주세요.', 'err'); return; }
       const title = (postEl(type, 'FormTitle')?.value || '').trim();
       if (!title) { showToast('제목을 입력해 주세요.', 'err'); return; }
-      const st = _post[type];
       const editor = st.editor;
       const bodyDelta = editor ? editor.getContents() : { ops: [] };
       const bodyText = editor ? editor.getText().trim() : '';
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
       const isAdd = id == null;
+      let savedId = id;
       try {
         if (isAdd) {
           const { data, error } = await client.from('wbs_gen_posts').insert({
             project_id: _currentProject.id, board_type: type, title, body_delta: bodyDelta, body_text: bodyText
           }).select('*').single();
           if (error) throw error;
+          savedId = data.id;
           st.selectedId = data.id; st.detail = data; st.mode = 'view';
-          showToast(`${POST_BOARD_LABEL[type]}을(를) 등록했습니다.`, 'ok');
         } else {
           const { data, error } = await client.from('wbs_gen_posts').update({
             title, body_delta: bodyDelta, body_text: bodyText, updated_at: new Date().toISOString()
           }).eq('id', id).select('*').single();
           if (error) throw error;
           st.detail = data; st.mode = 'view';
-          showToast(`${POST_BOARD_LABEL[type]}을(를) 수정했습니다.`, 'ok');
         }
       } catch (e) {
         console.error('게시글 저장 오류:', e);
         showToast('저장 중 오류가 발생했습니다.', 'err');
         return; // 저장 실패 시 입력 유지(02 설계서 B절 설계안)
       }
+
+      const addList = st.attachPending.filter(p => p.status === 'done').map(p => ({
+        object_key: p.object_key, original_name: p.original_name, byte_size: p.byte_size, content_type: p.content_type
+      }));
+      const removeIds = Array.from(st.attachRemovedIds);
+      if (addList.length || removeIds.length) {
+        const { error: attachErr } = await client.rpc('finalize_post_attachments', { p_post_id: savedId, p_add: addList, p_remove_ids: removeIds });
+        if (attachErr) {
+          console.error('첨부파일 연결 오류:', attachErr);
+          // 한도 초과 등으로 연결이 실패하면, 이번에 새로 올린 파일은 고아로 남기지 않고 바로 지운다
+          for (const p of addList) { try { await client.storage.from(ATTACH_BUCKET).remove([p.object_key]); } catch (e) {} }
+          showToast(String(attachErr.message || '').includes('attachment_limit_exceeded')
+            ? `첨부파일은 최대 ${ATTACH_MAX_COUNT}개까지만 저장할 수 있습니다. 게시글 내용만 저장되었습니다.`
+            : '첨부파일 저장 중 오류가 발생했습니다. 게시글 내용만 저장되었습니다.', 'err');
+        } else {
+          showToast(`${POST_BOARD_LABEL[type]}을(를) ${isAdd ? '등록' : '수정'}했습니다.`, 'ok');
+        }
+      } else {
+        showToast(`${POST_BOARD_LABEL[type]}을(를) ${isAdd ? '등록' : '수정'}했습니다.`, 'ok');
+      }
+      st.attachPending = []; st.attachRemovedIds = new Set();
+      st.detailAttachments = await postFetchAttachments(savedId);
       renderPostBody(type);
       updateShareLinkParams(_currentProject.id, st.selectedId);
     }
