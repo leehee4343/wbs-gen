@@ -523,6 +523,7 @@ select.form-control,
   font-size: 13px;
   line-height: 1.6;
 }
+.notice-box[hidden] { display: none; }   /* hidden 속성이 위 display:flex에 가려 항상 보이던 문제 수정(DF-038) */
 .notice-icon {
   width: 36px;
   height: 36px;
