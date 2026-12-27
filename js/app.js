@@ -3919,9 +3919,10 @@
     }
 
     // 완전 삭제는 비활성 상태에서만 제공: 경고 → 확인 → 비밀번호 재확인 → 삭제 진행 → 정리(2단계 P행)
+    // 경고 문구에 3·4단계에서 추가된 요구사항·게시판·첨부파일도 포함(DF-037)
     async function deleteProjConfirm(p) {
       if (p.is_active !== false) { showToast('완전 삭제는 비활성화한 뒤에만 할 수 있습니다.', 'err'); return; }
-      if (!(await confirmDialog(`"${p.name}" 프로젝트를 완전 삭제하면 저장된 WBS 분석 결과와 구성원 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 완전 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
+      if (!(await confirmDialog(`"${p.name}" 프로젝트를 완전 삭제하면 저장된 WBS 분석 결과, 구성원, 요구사항 명세서, 주간보고서·회의록(첨부파일 포함) 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 완전 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
       // 로그인 상태여도 완전 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
       _pendingPage = '';
       _authCallback = () => doDeleteProject(p.id);
