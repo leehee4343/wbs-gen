@@ -2483,6 +2483,12 @@
     function restoreAnalysis(id) {
       genDbGet(id).then(r => {
         if (r && r.tasks) {
+          // 프로젝트를 빠르게 전환한 뒤 뒤늦게 도착한 호출이 다른 프로젝트 화면에 이전 프로젝트 데이터를 덮어쓰지 않도록 함(DF-034)
+          if (_currentProject && r.project_id != null && r.project_id !== _currentProject.id) {
+            updateUrlParam(null);
+            goToStart();
+            return;
+          }
           loadAnalysisRecord(r, id);
         } else {
           const client = getSupabaseClient();
