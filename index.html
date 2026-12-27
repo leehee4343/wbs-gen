@@ -60,73 +60,88 @@
     <!-- ===== 사이드바 ===== -->
     <aside class="sidebar">
       <nav aria-label="주 메뉴">
-        <div class="nav-section-label">일정/공정율 분석</div>
         <div class="nav-item active" data-page="p-dash" title="대시보드">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="9" /><rect x="14" y="3" width="7" height="5" /><rect x="14" y="12" width="7" height="9" /><rect x="3" y="16" width="7" height="5" />
           </svg>
           <span class="nav-label">대시보드</span>
         </div>
-        <div class="nav-item" data-page="p-this" title="금주 한 일">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />
-          </svg>
-          <span class="nav-label">금주 한 일</span>
-          <span class="nav-count" id="navCountThis">0</span>
-        </div>
-        <div class="nav-item" data-page="p-next" title="차주 할 일">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
-          <span class="nav-label">차주 할 일</span>
-          <span class="nav-count" id="navCountNext">0</span>
-        </div>
-        <div class="nav-item danger" data-page="p-delay" title="지연 업무">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 9v4M12 17h.01M10.3 3.86L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.86a2 2 0 00-3.4 0z" />
-          </svg>
-          <span class="nav-label">지연 업무</span>
-          <span class="nav-count" id="navCountDelay">0</span>
-        </div>
-        <div class="nav-item" data-page="p-all" title="WBS 전체 일정">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" />
-          </svg>
-          <span class="nav-label">WBS 전체 일정</span>
+
+        <div class="nav-section open" data-section="schedule">
+          <button type="button" class="nav-section-toggle" data-section-toggle="schedule" aria-expanded="true" aria-controls="navSectionBody-schedule">
+            <span class="nav-section-label">일정·공정율 분석</span>
+            <span class="nav-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg></span>
+          </button>
+          <div class="nav-section-body" id="navSectionBody-schedule">
+            <div class="nav-item" data-page="p-this" title="금주 한 일">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />
+              </svg>
+              <span class="nav-label">금주 한 일</span>
+              <span class="nav-count" id="navCountThis">0</span>
+            </div>
+            <div class="nav-item" data-page="p-next" title="차주 할 일">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+              <span class="nav-label">차주 할 일</span>
+              <span class="nav-count" id="navCountNext">0</span>
+            </div>
+            <div class="nav-item danger" data-page="p-delay" title="지연 업무">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 9v4M12 17h.01M10.3 3.86L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.86a2 2 0 00-3.4 0z" />
+              </svg>
+              <span class="nav-label">지연 업무</span>
+              <span class="nav-count" id="navCountDelay">0</span>
+            </div>
+            <div class="nav-item" data-page="p-all" title="WBS 전체 일정">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" />
+              </svg>
+              <span class="nav-label">WBS 전체 일정</span>
+            </div>
+          </div>
         </div>
 
-        <div class="nav-section-label">관리자 전용 서비스</div>
-        <div class="nav-item" data-action="project" title="프로젝트 관리">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          </svg>
-          <span class="nav-label">프로젝트 관리</span>
-        </div>
-        <div class="nav-item" data-page="p-upload" title="WBS 업데이트">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4M12 4l-5 5M12 4l5 5" /><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
-          </svg>
-          <span class="nav-label">WBS 업데이트</span>
-        </div>
-        <div class="nav-item" data-page="p-history" title="분석 결과 조회">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 8v4l3 3M3.05 11a9 9 0 1 0 .5-3M3 4v4h4" />
-          </svg>
-          <span class="nav-label">분석 결과 조회</span>
-          <span class="nav-count" id="navCountHistory" hidden>0</span>
-        </div>
-        <div class="nav-item" data-page="p-members" title="구성원 관리">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-          </svg>
-          <span class="nav-label">구성원 관리</span>
-          <span class="nav-count" id="navCountMembers" hidden>0</span>
-        </div>
-        <div class="nav-item" data-page="p-mail" title="일정 관련 메일보내기">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" />
-          </svg>
-          <span class="nav-label">일정 관련 메일보내기</span>
+        <div class="nav-section open" data-section="admin">
+          <button type="button" class="nav-section-toggle" data-section-toggle="admin" aria-expanded="true" aria-controls="navSectionBody-admin">
+            <span class="nav-section-label">관리자 전용 서비스</span>
+            <span class="nav-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg></span>
+          </button>
+          <div class="nav-section-body" id="navSectionBody-admin">
+            <div class="nav-item" data-action="project" title="프로젝트 관리">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              <span class="nav-label">프로젝트 관리</span>
+            </div>
+            <div class="nav-item" data-page="p-upload" title="WBS 업데이트">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4M12 4l-5 5M12 4l5 5" /><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
+              </svg>
+              <span class="nav-label">WBS 업데이트</span>
+            </div>
+            <div class="nav-item" data-page="p-history" title="분석 결과 조회">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 8v4l3 3M3.05 11a9 9 0 1 0 .5-3M3 4v4h4" />
+              </svg>
+              <span class="nav-label">분석 결과 조회</span>
+              <span class="nav-count" id="navCountHistory" hidden>0</span>
+            </div>
+            <div class="nav-item" data-page="p-members" title="구성원 관리">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span class="nav-label">구성원 관리</span>
+              <span class="nav-count" id="navCountMembers" hidden>0</span>
+            </div>
+            <div class="nav-item" data-page="p-mail" title="일정 관련 메일보내기">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" />
+              </svg>
+              <span class="nav-label">일정 관련 메일보내기</span>
+            </div>
+          </div>
         </div>
       </nav>
     </aside>
@@ -140,7 +155,6 @@
           <h1 class="page-title">대시보드</h1>
           <ol class="breadcrumb" aria-label="현재 위치">
             <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정/공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
             <li class="breadcrumb-item current" aria-current="page">대시보드</li>
           </ol>
         </div>
@@ -257,7 +271,7 @@
           <h1 class="page-title">금주 한 일</h1>
           <ol class="breadcrumb" aria-label="현재 위치">
             <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정/공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
             <li class="breadcrumb-item current" aria-current="page">금주 한 일</li>
           </ol>
         </div>
@@ -276,7 +290,7 @@
           <h1 class="page-title">차주 할 일</h1>
           <ol class="breadcrumb" aria-label="현재 위치">
             <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정/공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
             <li class="breadcrumb-item current" aria-current="page">차주 할 일</li>
           </ol>
         </div>
@@ -301,7 +315,7 @@
           <h1 class="page-title">지연 업무</h1>
           <ol class="breadcrumb" aria-label="현재 위치">
             <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정/공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
             <li class="breadcrumb-item current" aria-current="page">지연 업무</li>
           </ol>
         </div>
@@ -320,7 +334,7 @@
           <h1 class="page-title">WBS 전체 일정</h1>
           <ol class="breadcrumb" aria-label="현재 위치">
             <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정/공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
             <li class="breadcrumb-item current" aria-current="page">WBS 전체 일정</li>
           </ol>
         </div>

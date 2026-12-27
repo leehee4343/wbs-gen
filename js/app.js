@@ -872,11 +872,20 @@
       setTimeout(() => window.print(), asPdf ? 300 : 0);
     }
 
+    // 바로가기·주소 직접 입력으로 들어온 메뉴가 접힌 그룹 안에 있으면 그 그룹을 펼침
+    function expandNavSectionFor(nav) {
+      const section = nav && nav.closest('.nav-section');
+      if (!section || section.classList.contains('open')) return;
+      section.classList.add('open');
+      const toggle = section.querySelector(':scope > .nav-section-toggle');
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    }
+
     function navigateTo(pageId) {
       document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
       const nav = document.querySelector(`.nav-item[data-page="${pageId}"]`);
-      if (nav) nav.classList.add('active');
+      if (nav) { nav.classList.add('active'); expandNavSectionFor(nav); }
       const page = document.getElementById(pageId);
       if (page) page.classList.add('on');
       window.scrollTo(0, 0);
@@ -898,6 +907,15 @@
       item.addEventListener('click', () => activateNavItem(item));
       item.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateNavItem(item); }
+      });
+    });
+
+    // 사이드바 메뉴 그룹(일정·공정율 분석/관리자 전용 서비스) 펼침·접힘 토글
+    document.querySelectorAll('.nav-section-toggle').forEach(toggle => {
+      toggle.addEventListener('click', () => {
+        const section = toggle.closest('.nav-section');
+        const open = section.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', String(open));
       });
     });
 

@@ -224,6 +224,26 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
 }
 .nav-section-label:first-child { padding-top: 4px; }
 
+/* 사이드바 메뉴 그룹 펼침·접힘(일정·공정율 분석/관리자 전용 서비스, FN-신규) */
+.nav-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 16px 12px 6px;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-section-toggle .nav-section-label { padding: 0; flex: 1; min-width: 0; }
+.nav-section-chevron { flex-shrink: 0; display: inline-flex; color: var(--text-muted); transition: transform var(--transition-fast); }
+.nav-section-toggle:hover .nav-section-label,
+.nav-section-toggle:hover .nav-section-chevron { color: var(--primary-blue); }
+.nav-section.open > .nav-section-toggle .nav-section-chevron { transform: rotate(90deg); }
+.nav-section:not(.open) > .nav-section-body { display: none; }
+
 .nav-item {
   position: relative;
   display: flex;
@@ -263,8 +283,11 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
 body.sidebar-collapsed .header-sidebar-zone { width: var(--sidebar-collapsed-width); padding: 0 14px; justify-content: center; }
 body.sidebar-collapsed .header-brand { display: none; }
 body.sidebar-collapsed .sidebar { width: var(--sidebar-collapsed-width); }
-body.sidebar-collapsed .nav-section-label { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
+body.sidebar-collapsed .nav-section-label,
+body.sidebar-collapsed .nav-section-toggle { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
 body.sidebar-collapsed .nav-section-label:first-child { border-top: 0; margin-top: 0; }
+body.sidebar-collapsed .nav-section-chevron { display: none; }
+body.sidebar-collapsed .nav-section:not(.open) > .nav-section-body { display: block; }   /* 아이콘 축소 모드에서는 그룹 접힘을 적용하지 않음 */
 body.sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
 body.sidebar-collapsed .nav-label,
 body.sidebar-collapsed .nav-count { display: none !important; }
@@ -1230,7 +1253,10 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .header-brand, .header-sep { display: none; }
   .header-right { gap: 10px; padding-right: 16px; }
   .sidebar { width: var(--sidebar-collapsed-width); }
-  .nav-section-label { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
+  .nav-section-label,
+  .nav-section-toggle { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
+  .nav-section-chevron { display: none; }
+  .nav-section:not(.open) > .nav-section-body { display: block; }
   .nav-item { justify-content: center; padding: 0; }
   .nav-label, .nav-count { display: none !important; }
   .main-content { padding: 16px 16px 32px; }
