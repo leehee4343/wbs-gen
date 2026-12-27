@@ -861,6 +861,34 @@
       if (!_startRoutePending && pageId && pageId !== document.querySelector('.page.on')?.id) requireAuth(pageId);
     });
 
+    /* ===== 공용 공유 주소(?project=&item=#메뉴) — 요구사항 명세서·주간보고서·회의록 공통(03 설계서 6장) =====
+       새 주소는 project(프로젝트 내부ID)·item(항목 내부ID)만 쓰고 기존 ?id=(분석 ID)와는 분리한다. */
+    function updateShareLinkParams(projectId, itemId) {
+      try {
+        const url = new URL(window.location.href);
+        if (projectId) url.searchParams.set('project', projectId); else url.searchParams.delete('project');
+        if (itemId) url.searchParams.set('item', itemId); else url.searchParams.delete('item');
+        history.replaceState(null, '', url.toString());
+      } catch (e) {}
+    }
+    function buildShareLink(pageId, itemId) {
+      const url = new URL(location.origin + location.pathname);
+      if (_currentProject) url.searchParams.set('project', _currentProject.id);
+      if (itemId != null) url.searchParams.set('item', itemId);
+      url.hash = PAGE_ROUTES[pageId] || '';
+      return url.toString();
+    }
+    // 항목이 있는 메뉴(요구사항 명세서·주간보고서·회의록)가 프로젝트 전환 후 공통으로 호출 — 링크의 item을 내부ID로 찾아 열고, 없으면 대체하지 않고 안내만 한다(03 설계서 6장, DF-035)
+    function applyLinkItemParam(pageId, findFn, selectFn, label) {
+      if (document.querySelector('.page.on')?.id !== pageId) return;
+      const raw = new URLSearchParams(window.location.search).get('item');
+      const itemId = /^\d+$/.test(raw || '') ? Number(raw) : null;
+      if (itemId == null) return;
+      const found = findFn(itemId);
+      if (found) selectFn(found.id);
+      else showToast(`링크가 가리키는 ${label || '항목'}을(를) 찾을 수 없습니다.`, 'err');
+    }
+
     /* 타이틀 옆 인쇄·PDF 저장 원형 버튼 — 화면마다 HTML로 만들지 않고 한 곳에서 주입(가이드 4.3, ? 매뉴얼은 사용자 결정으로 제외, UI-08) */
     function initPageTools() {
       const ICON_PRINT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></svg>';
@@ -1868,11 +1896,7 @@
       if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
       _reqLoadedProjectId = projectId;
       renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
-      if (isProjectChange) {
-        const reqItemParam = new URLSearchParams(window.location.search).get('reqItem');
-        const match = reqItemParam && _reqAll.find(r => (r.code || '').toLowerCase() === reqItemParam.toLowerCase());
-        if (match) selectReqItem(match.id);
-      }
+      if (isProjectChange) applyLinkItemParam('p-req', id => reqFindById(id), selectReqItem, '요구사항');
     }
 
     function updateReqNavCount() {
@@ -2165,7 +2189,8 @@
     async function copyReqLink(id) {
       const row = reqFindById(id);
       if (!row) return;
-      const url = `${location.origin}${location.pathname}?reqItem=${encodeURIComponent(row.code)}#requirements`;
+      const url = buildShareLink('p-req', id);
+      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
       try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
       catch (e) { copyFallbackDialog(url, '요구사항 링크'); }
     }
@@ -3412,6 +3437,7 @@
       _currentProject = project;
       localStorage.setItem(GEN_PROJECT_KEY, String(project.id));
       updateUrlParam(null); // 다른 프로젝트의 ?id= 파라미터 제거
+      updateShareLinkParams(null, null); // 다른 프로젝트의 공유 링크(?project=&item=)도 제거
       updateProjectUI();
       closeProjModal();
       WBS_DATA = []; CURRENT_SOURCE_NAME = ''; CURRENT_FILE_BUFFER = null;
@@ -3535,6 +3561,7 @@
           localStorage.removeItem(GEN_PROJECT_KEY);
           updateProjectUI();
           updateUrlParam(null);
+          updateShareLinkParams(null, null);
           WBS_DATA = []; CURRENT_SOURCE_NAME = ''; CURRENT_FILE_BUFFER = null;
           TODAY = startOfDay(new Date());
           document.getElementById('saveBar').classList.remove('visible');
@@ -3656,6 +3683,18 @@
       const rawInitId = new URLSearchParams(window.location.search).get('id');
       const initId = /^\d+$/.test(rawInitId || '') ? rawInitId : null;
       const savedProjId = localStorage.getItem(GEN_PROJECT_KEY);
+      // 새 공유 주소(?project=&item=#메뉴) — 요구사항 명세서·주간보고서·회의록 공통. 기존 ?id= 체계보다 우선(03 설계서 6장)
+      const rawLinkProjectId = new URLSearchParams(window.location.search).get('project');
+      const linkProjectId = /^\d+$/.test(rawLinkProjectId || '') ? Number(rawLinkProjectId) : null;
+
+      function tryLoadByShareLink(fallback) {
+        if (!linkProjectId || !client) { fallback(); return; }
+        client.from('wbs_gen_projects').select('*').eq('id', linkProjectId).maybeSingle()
+          .then(({ data: proj }) => {
+            if (!proj) { showToast('링크의 프로젝트를 찾을 수 없습니다.', 'err'); fallback(); return; }
+            afterProjectLoaded(proj, null);   // WBS 분석 id는 이 링크와 무관하므로 전달하지 않음
+          }).catch(() => fallback());
+      }
 
       // 마지막으로 선택한 프로젝트(localStorage)를 열고, 없으면 첫 프로젝트 자동 로드
       function loadSavedProject() {
@@ -3678,10 +3717,11 @@
           });
       }
 
-      // 공유 링크(?id=)가 있으면 그 결과의 프로젝트를 먼저 엶 — 마지막 선택 프로젝트가 달라도 공유 링크가 그 프로젝트로 열리게(DF-033)
-      // ?id=가 없거나 그 결과를 찾지 못하면 마지막 선택 프로젝트 → 첫 프로젝트 순으로 엶
-      if (initId) tryLoadByAnalysisId(initId, loadSavedProject);
-      else loadSavedProject();
+      // 공유 링크가 있으면 그 결과의 프로젝트를 먼저 엶 — 마지막 선택 프로젝트가 달라도 공유 링크가 그 프로젝트로 열리게(DF-033)
+      // 우선순위: ?project=(신규 공유 주소) → ?id=(기존 분석 결과 주소) → 마지막 선택 프로젝트 → 첫 프로젝트
+      const fallbackChain = () => { if (initId) tryLoadByAnalysisId(initId, loadSavedProject); else loadSavedProject(); };
+      if (linkProjectId) tryLoadByShareLink(fallbackChain);
+      else fallbackChain();
     }).catch(() => {
       goToStart();
     });
