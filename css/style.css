@@ -1307,6 +1307,59 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .btn-page-tool:hover { border-color: var(--primary-blue); color: var(--primary-blue); background: var(--primary-light); }
 .btn-page-tool:focus-visible { outline: 2px solid var(--primary-blue); outline-offset: 2px; }
 
+/* ===================== 4.4 요구사항 명세서(3단계) ===================== */
+.req-toolbar { flex-direction: column; align-items: stretch; }
+.req-action-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.req-excel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.req-count-summary { font-size: 13px; color: var(--text-muted); margin-left: auto; }
+
+.req-layout { display: flex; align-items: flex-start; gap: 0; border: 1px solid var(--border-divider); border-radius: var(--radius-lg); overflow: hidden; min-height: 460px; }
+.req-tree-panel { width: 30%; min-width: 220px; max-width: 360px; border-right: 1px solid var(--border-divider); background: var(--bg-subtle); display: flex; flex-direction: column; max-height: 640px; }
+.req-layout.tree-hidden .req-tree-panel { display: none; }
+.req-tree-tools { display: flex; align-items: center; gap: 6px; padding: 10px 10px; border-bottom: 1px solid var(--border-divider); }
+.req-tree-tools .btn-page-tool { margin-left: auto; }
+.req-tree { flex: 1; overflow-y: auto; padding: 6px; }
+.req-tree-restore { display: none; align-items: center; gap: 6px; align-self: stretch; width: 34px; border: none; border-right: 1px solid var(--border-divider); background: var(--bg-subtle); color: var(--text-muted); cursor: pointer; writing-mode: vertical-rl; padding: 10px 0; font-size: 12px; }
+.req-tree-restore svg { width: 14px; height: 14px; }
+.req-layout.tree-hidden .req-tree-restore { display: inline-flex; }
+.req-tree-restore:hover { color: var(--primary-blue); background: var(--primary-light); }
+
+.req-tree-group { margin-bottom: 4px; }
+.req-tree-group-hd { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 8px; background: transparent; border: none; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text-main); text-align: left; }
+.req-tree-group-hd:hover { background: var(--bg-hover); }
+.req-tree-group-hd .req-tree-chevron { width: 14px; height: 14px; flex-shrink: 0; transition: transform var(--transition-fast); color: var(--text-muted); }
+.req-tree-group.open > .req-tree-group-hd .req-tree-chevron { transform: rotate(90deg); }
+.req-tree-group-hd .req-tree-cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-tree-group-hd .req-tree-cat-count { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.req-tree-group-body { display: none; flex-direction: column; gap: 2px; padding: 2px 2px 6px 20px; }
+.req-tree-group.open > .req-tree-group-body { display: flex; }
+.req-tree-item { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
+.req-tree-item:hover { background: var(--bg-hover); }
+.req-tree-item.selected { background: var(--primary-light); border-color: var(--primary-line); }
+.req-tree-item .req-tree-item-code { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono, monospace); }
+.req-tree-item .req-tree-item-title { font-size: 13px; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-tree-item.selected .req-tree-item-title { color: var(--primary-blue); font-weight: 700; }
+.req-tree-empty { padding: 40px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.req-tree mark { background: #fef08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+
+.req-detail { flex: 1; min-width: 0; max-height: 640px; overflow-y: auto; padding: 20px 24px; }
+.req-detail-empty { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 300px; color: var(--text-muted); font-size: 14px; }
+.req-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.req-detail-head-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.req-detail-code-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.req-detail-code { font-family: var(--font-mono, monospace); font-size: 13px; color: var(--text-muted); }
+.req-detail-title { font-size: 18px; font-weight: 700; color: var(--text-title); word-break: keep-all; }
+.req-detail-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.req-field-list { display: flex; flex-direction: column; gap: 16px; }
+.req-field { display: flex; flex-direction: column; gap: 4px; }
+.req-field-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.req-field-value { font-size: 14px; color: var(--text-main); white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+.req-field-value.empty { color: var(--text-placeholder); }
+.req-field-value mark { background: #fef08a; border-radius: 2px; padding: 0 1px; }
+.req-field textarea.form-control { width: 100%; min-height: 72px; resize: vertical; font: inherit; }
+.req-field input.form-control[readonly] { background: var(--bg-subtle); color: var(--text-muted); }
+.req-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
+
 /* 4.3 출력 규격 — 현재 화면(main)만 A4 가로, 여백 10mm, 배경·배지 색 유지, 조작 요소 제외(UI-08) */
 @page { size: A4 landscape; margin: 10mm; }
 @media print {
@@ -1314,12 +1367,15 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   body { background: #ffffff !important; }
   .app-header, header, .sidebar, .app-footer, footer, .toast-stack, .modal-backdrop,
   .breadcrumb, .page-tools, .btn, button, select, .save-bar, .upload-zone, .hist-toolbar, .list-controls, .pagination-controls,
-  .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions, .inactive-project-banner { display: none !important; }
+  .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions, .inactive-project-banner,
+  .req-action-row, .req-tree-tools, .req-tree-restore, .req-detail-actions, .req-edit-actions { display: none !important; }
   .app-container { display: block !important; }
   .main-content { padding: 0 !important; width: auto !important; }
   .page.on { animation: none !important; gap: 10px; }
   /* 세로 flex 묶음은 쪽 나눔 시 통째로 다음 쪽으로 밀리므로 출력에서는 블록 흐름으로 바꿈 */
-  .page.on, .phase-group { display: block !important; }
+  .page.on, .phase-group, .req-layout, .req-tree-panel, .req-tree-group-body { display: block !important; }
+  .req-tree-panel { max-width: none; max-height: none; border-right: none; border-bottom: 1px solid var(--border-divider); }
+  .req-detail { max-height: none; overflow: visible; }
   .page.on > * + * { margin-top: 10px; }
   .phase-group > * + * { margin-top: 6px; }
   .card { box-shadow: none !important; break-inside: auto; }

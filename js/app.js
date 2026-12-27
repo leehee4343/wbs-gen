@@ -707,6 +707,8 @@
       if (ev.key !== 'Escape') return;
       if (document.getElementById('confirmOverlay').classList.contains('open')) { ev.stopPropagation(); resolveConfirm(false); }
       else if (document.getElementById('copyOverlay').classList.contains('open')) { ev.stopPropagation(); closeCopyDialog(); }
+      else if (document.getElementById('reqReplaceOverlay').classList.contains('open')) { ev.stopPropagation(); closeReqReplaceModal(); }
+      else if (document.getElementById('reqUploadErrorOverlay').classList.contains('open')) { ev.stopPropagation(); closeReqUploadErrorModal(); }
     }, true);
 
     /* 모달 열림 상태 (가이드 5.8: 배경 스크롤 잠금 · aria-hidden 갱신) */
@@ -827,7 +829,7 @@
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
     const PAGE_ROUTES = {
       'p-dash': 'dashboard', 'p-this': 'this-week', 'p-next': 'next-week', 'p-delay': 'delay',
-      'p-all': 'schedule', 'p-upload': 'upload', 'p-history': 'history',
+      'p-all': 'schedule', 'p-req': 'requirements', 'p-upload': 'upload', 'p-history': 'history',
       'p-members': 'members', 'p-mail': 'mail'
     };
     let _startRoutePending = true;
@@ -904,6 +906,7 @@
       if (pageId === 'p-history') renderHistoryPage();
       if (pageId === 'p-members') { resetMemberFilter(); renderMembersPage(); }
       if (pageId === 'p-mail') renderMailPage();
+      if (pageId === 'p-req') renderReqPage();
     }
 
     // 메뉴 클릭 — 프로젝트 관리는 화면 이동 없이 상단 전환 버튼과 같은 창을 연다
@@ -1769,6 +1772,580 @@
       return client.from('wbs_gen_members').delete().eq('id', id)
         .then(({ error }) => { if (error) throw error; });
     }
+
+    /* ===================== 요구사항 명세서(3단계) ===================== */
+    const REQ_HEADER = ['No', '고유번호', '요구사항 분류', '요구사항 명칭', '요구사항 정의', '세부내용', '수행방안', '변경내역', '변경근거'];
+    const REQ_COL_WIDTHS = [3.625, 8.75, 17.5, 26, 30, 60.625, 60.625, 50.625, 30];
+    const REQ_CATEGORY_EXTRA = '추가 요구사항';
+
+    let _reqAll = [];              // 현재 프로젝트의 요구사항 전체(정렬순)
+    let _reqRevision = null;       // wbs_gen_requirement_sets.revision(전체 교체 충돌 감지용)
+    let _reqLoadedProjectId = null; // 마지막으로 불러온 프로젝트 — 바뀌면 검색·분류 필터를 초기화
+    let _reqLoadToken = 0;         // 프로젝트를 빠르게 전환할 때 늦게 도착한 응답이 화면을 덮어쓰지 않게(DF-034 패턴 방지)
+    let _reqCategoryFilter = '';
+    let _reqKeyword = '';
+    let _reqSelectedId = null;
+    let _reqMode = 'view';         // view | edit | add
+    let _reqOpenCats = new Set();  // 펼쳐진 분류(검색·분류 선택 중에는 무시하고 전체 펼침)
+    let _reqPendingUpload = null;  // 업로드 검증을 통과해 교체 확인을 기다리는 행 배열
+
+    function reqRowFromDb(row) {
+      return {
+        id: row.id, code: row.code, category: row.category, title: row.title,
+        definition: row.definition || '', details: row.details || '', approach: row.approach || '',
+        change_note: row.change_note || '', change_basis: row.change_basis || '',
+        sort_order: row.sort_order, is_extra: !!row.is_extra, updated_at: row.updated_at
+      };
+    }
+    function reqFindById(id) { return _reqAll.find(r => r.id === id); }
+    function reqSafeFileName(name) { return String(name || '').replace(/[\\/:*?"<>|]/g, '_'); }
+
+    async function reqLoadForProject(projectId) {
+      const token = ++_reqLoadToken;
+      const client = getSupabaseClient();
+      if (!client) { _reqAll = []; _reqRevision = 0; return; }
+      const [rowsRes, setRes] = await Promise.all([
+        client.from('wbs_gen_requirements').select('*').eq('project_id', projectId).order('sort_order', { ascending: true }),
+        client.from('wbs_gen_requirement_sets').select('revision').eq('project_id', projectId).maybeSingle()
+      ]);
+      if (token !== _reqLoadToken) return; // 그 사이 다른 프로젝트로 전환됨
+      if (rowsRes.error) { console.error('Supabase gen_requirements select error:', rowsRes.error); _reqAll = []; }
+      else _reqAll = (rowsRes.data || []).map(reqRowFromDb);
+      if (setRes.error) console.error('Supabase gen_requirement_sets select error:', setRes.error);
+      _reqRevision = setRes.data ? setRes.data.revision : 0;
+    }
+
+    // 분류는 "최초 등장 순서"로 좌측 트리에 묶는다(가이드 R2)
+    function reqCategories() {
+      const seen = []; const set = new Set();
+      _reqAll.slice().sort((a, b) => a.sort_order - b.sort_order).forEach(r => {
+        if (!set.has(r.category)) { set.add(r.category); seen.push(r.category); }
+      });
+      return seen;
+    }
+    function reqMatchesKeyword(r, kw) {
+      if (!kw) return true;
+      const hay = [r.code, r.title, r.definition, r.details, r.approach, r.change_note, r.change_basis].join(' ').toLowerCase();
+      return hay.includes(kw.toLowerCase());
+    }
+    // B(고유번호)·D~I(명칭~변경근거) 통합검색과 C(분류) 필터의 교집합(가이드 R2)
+    function reqFilteredList() {
+      const kw = _reqKeyword.trim();
+      return _reqAll.filter(r => (!_reqCategoryFilter || r.category === _reqCategoryFilter) && reqMatchesKeyword(r, kw));
+    }
+    // 검색어와 일치하는 부분만 <mark>로 감싸고 나머지는 HTML 이스케이프(정규식 대신 원문 위치 탐색이라 특수문자도 안전함, V17)
+    function reqHighlight(text, kw) {
+      const raw = text || '';
+      if (!kw) return esc(raw);
+      const lowerRaw = raw.toLowerCase(); const lowerKw = kw.toLowerCase();
+      let out = '', i = 0;
+      while (i < raw.length) {
+        const idx = lowerRaw.indexOf(lowerKw, i);
+        if (idx === -1) { out += esc(raw.slice(i)); break; }
+        out += esc(raw.slice(i, idx)) + '<mark>' + esc(raw.slice(idx, idx + kw.length)) + '</mark>';
+        i = idx + kw.length;
+      }
+      return out;
+    }
+
+    async function renderReqPage() {
+      const treeEl = document.getElementById('reqTree');
+      if (!treeEl) return; // 페이지가 아직 렌더링되지 않은 시점(초기 로드 순서) 방지
+      if (!_currentProject) {
+        _reqAll = []; _reqRevision = null; _reqLoadedProjectId = null; _reqSelectedId = null; _reqMode = 'view';
+        renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+        return;
+      }
+      const projectId = _currentProject.id;
+      const isProjectChange = _reqLoadedProjectId !== projectId;
+      if (isProjectChange) {
+        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set();
+        const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = '';
+        const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = '';
+      }
+      treeEl.innerHTML = '<div class="req-tree-empty">불러오는 중…</div>';
+      await reqLoadForProject(projectId);
+      if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
+      _reqLoadedProjectId = projectId;
+      renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+      if (isProjectChange) {
+        const reqItemParam = new URLSearchParams(window.location.search).get('reqItem');
+        const match = reqItemParam && _reqAll.find(r => (r.code || '').toLowerCase() === reqItemParam.toLowerCase());
+        if (match) selectReqItem(match.id);
+      }
+    }
+
+    function updateReqNavCount() {
+      const badge = document.getElementById('navCountReq');
+      if (!badge) return;
+      if (_reqAll.length > 0) { badge.textContent = _reqAll.length; badge.hidden = false; }
+      else badge.hidden = true;
+    }
+
+    function renderReqCategoryOptions() {
+      const sel = document.getElementById('reqFilterCategory');
+      if (!sel) return;
+      const cats = reqCategories();
+      const current = _reqCategoryFilter;
+      sel.innerHTML = '<option value="">전체 분류</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      sel.value = cats.includes(current) ? current : '';
+      _reqCategoryFilter = sel.value;
+    }
+
+    function renderReqCountSummary() {
+      const el = document.getElementById('reqCountSummary');
+      if (!el) return;
+      if (!_currentProject || !_reqAll.length) { el.textContent = ''; return; }
+      const list = reqFilteredList();
+      const filtered = !!(_reqKeyword.trim() || _reqCategoryFilter);
+      el.textContent = filtered ? `전체 ${_reqAll.length}건 중 검색 결과 ${list.length}건` : `전체 ${_reqAll.length}건`;
+    }
+
+    function renderReqTree() {
+      const treeEl = document.getElementById('reqTree');
+      if (!treeEl) return;
+      renderReqCountSummary();
+      if (!_currentProject) { treeEl.innerHTML = '<div class="req-tree-empty">프로젝트를 먼저 선택해 주세요.</div>'; return; }
+      if (!_reqAll.length) {
+        treeEl.innerHTML = '<div class="req-tree-empty">등록된 요구사항이 없습니다.<br>관리자 확인 후 엑셀로 업로드해 주세요.</div>';
+        return;
+      }
+      const kw = _reqKeyword.trim();
+      const list = reqFilteredList();
+      if (!list.length) { treeEl.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
+      const forceOpen = !!(kw || _reqCategoryFilter);
+      const cats = reqCategories().filter(c => list.some(r => r.category === c));
+      treeEl.innerHTML = cats.map(cat => {
+        const items = list.filter(r => r.category === cat);
+        const open = forceOpen || _reqOpenCats.has(cat);
+        return `<div class="req-tree-group ${open ? 'open' : ''}" data-cat="${esc(cat)}">
+          <button type="button" class="req-tree-group-hd" onclick="toggleReqCategory(this)">
+            <svg class="req-tree-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+            <span class="req-tree-cat-name">${esc(cat)}</span>
+            <span class="req-tree-cat-count">${items.length}</span>
+          </button>
+          <div class="req-tree-group-body">
+            ${items.map(r => `<div class="req-tree-item ${r.id === _reqSelectedId ? 'selected' : ''}" onclick="selectReqItem(${r.id})">
+                <span class="req-tree-item-code">${reqHighlight(r.code, kw)}</span>
+                <span class="req-tree-item-title">${reqHighlight(r.title, kw)}</span>
+              </div>`).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleReqCategory(btn) {
+      const group = btn.closest('.req-tree-group');
+      const cat = group.dataset.cat;
+      if (_reqOpenCats.has(cat)) _reqOpenCats.delete(cat); else _reqOpenCats.add(cat);
+      group.classList.toggle('open');
+    }
+    function toggleReqTreeAll(open) {
+      _reqOpenCats = open ? new Set(reqCategories()) : new Set();
+      renderReqTree();
+    }
+    function toggleReqTreeHidden() {
+      const layout = document.getElementById('reqLayout');
+      layout.classList.toggle('tree-hidden');
+    }
+    function onReqCategoryChange(value) { _reqCategoryFilter = value; renderReqTree(); }
+    function onReqSearchInput(value) { _reqKeyword = value; renderReqTree(); }
+    function resetReqFilter() {
+      _reqCategoryFilter = ''; _reqKeyword = '';
+      const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = '';
+      const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = '';
+      renderReqTree();
+    }
+
+    function selectReqItem(id) {
+      _reqSelectedId = id; _reqMode = 'view';
+      renderReqTree();
+      renderReqDetail();
+    }
+
+    function renderReqDetail() {
+      const el = document.getElementById('reqDetail');
+      if (!el) return;
+      if (!_currentProject) { el.innerHTML = '<div class="req-detail-empty">프로젝트를 먼저 선택해 주세요.</div>'; return; }
+      if (_reqMode === 'add') { renderReqDetailForm(null); return; }
+      const row = _reqSelectedId != null ? reqFindById(_reqSelectedId) : null;
+      if (!row) {
+        el.innerHTML = `<div class="req-detail-empty">${_reqAll.length ? '왼쪽 목록에서 요구사항을 선택해 주세요.' : '등록된 요구사항이 없습니다.'}</div>`;
+        return;
+      }
+      if (_reqMode === 'edit') { renderReqDetailForm(row); return; }
+      const kw = _reqKeyword.trim();
+      const fieldRows = [
+        ['요구사항 정의', 'definition'], ['세부내용', 'details'], ['수행방안', 'approach'],
+        ['변경내역', 'change_note'], ['변경근거', 'change_basis']
+      ];
+      el.innerHTML = `
+        <div class="req-detail-head">
+          <div class="req-detail-head-info">
+            <div class="req-detail-code-row">
+              <span class="req-detail-code">${reqHighlight(row.code, kw)}</span>
+              <span class="badge-tag">${esc(row.category)}</span>
+              ${row.is_extra ? '<span class="badge-success">추가</span>' : ''}
+            </div>
+            <h2 class="req-detail-title">${reqHighlight(row.title, kw)}</h2>
+          </div>
+          <div class="req-detail-actions">
+            <button class="btn btn-secondary btn-row" type="button" onclick="copyReqLink(${row.id})">링크 복사</button>
+            <button class="btn btn-secondary btn-row" type="button" onclick="requireAuthThen(function(){ startReqEdit(${row.id}); }, '요구사항 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete btn-row" type="button" onclick="requireAuthThen(function(){ onClickReqDelete(${row.id}); }, '요구사항 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+          </div>
+        </div>
+        <div class="req-field-list">
+          ${fieldRows.map(([label, key]) => `
+            <div class="req-field">
+              <span class="req-field-label">${label}</span>
+              <span class="req-field-value ${row[key] ? '' : 'empty'}">${row[key] ? reqHighlight(row[key], kw) : '내용 없음'}</span>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    function startReqEdit(id) {
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 요구사항을 수정할 수 없습니다.')) return;
+      _reqSelectedId = id; _reqMode = 'edit';
+      renderReqDetail();
+    }
+    function onClickReqAdd() {
+      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 요구사항을 추가할 수 없습니다.')) return;
+      _reqMode = 'add'; _reqSelectedId = null;
+      renderReqDetail();
+    }
+    // EXR 코드 제안: 기존 EXR-nnn 중 가장 큰 수 + 1, 3자리로 맞춤(가이드 R3)
+    function reqNextExrCode() {
+      let max = 0;
+      _reqAll.forEach(r => {
+        const m = /^EXR-(\d+)$/i.exec((r.code || '').trim());
+        if (m) max = Math.max(max, parseInt(m[1], 10));
+      });
+      return 'EXR-' + String(max + 1).padStart(3, '0');
+    }
+    function reqBlankForm() {
+      return { code: reqNextExrCode(), category: REQ_CATEGORY_EXTRA, title: '', definition: '', details: '', approach: '', change_note: '', change_basis: '' };
+    }
+    function reqReadForm() {
+      return {
+        code: document.getElementById('reqFormCode').value.trim(),
+        category: document.getElementById('reqFormCategory').value.trim(),
+        title: document.getElementById('reqFormTitle').value.trim(),
+        definition: document.getElementById('reqFormDefinition').value.trim(),
+        details: document.getElementById('reqFormDetails').value.trim(),
+        approach: document.getElementById('reqFormApproach').value.trim(),
+        change_note: document.getElementById('reqFormChangeNote').value.trim(),
+        change_basis: document.getElementById('reqFormChangeBasis').value.trim()
+      };
+    }
+    function reqFormIsDirty(row) {
+      const base = row || reqBlankForm();
+      const cur = reqReadForm();
+      return ['code', 'category', 'title', 'definition', 'details', 'approach', 'change_note', 'change_basis']
+        .some(k => (cur[k] || '') !== (base[k] || ''));
+    }
+
+    function renderReqDetailForm(row) {
+      const el = document.getElementById('reqDetail');
+      const isAdd = !row;
+      const isExtra = isAdd ? true : row.is_extra;
+      const codeLocked = !isAdd && !isExtra;
+      const v = isAdd ? reqBlankForm() : row;
+      el.innerHTML = `
+        <div class="req-field-list">
+          <div class="req-field">
+            <span class="req-field-label">고유번호 · 분류</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="form-control" id="reqFormCode" value="${esc(v.code)}" ${codeLocked ? 'readonly' : ''} style="max-width:160px;" placeholder="EXR-001">
+              <input class="form-control" id="reqFormCategory" value="${esc(v.category)}" ${isAdd ? 'readonly' : ''} style="flex:1;min-width:140px;" placeholder="요구사항 분류">
+            </div>
+            ${codeLocked ? '<span class="form-hint">원본 요구사항의 고유번호는 바꿀 수 없습니다.</span>' : ''}
+            ${isAdd ? '<span class="form-hint">새 요구사항의 분류는 \'추가 요구사항\'으로 고정됩니다.</span>' : ''}
+          </div>
+          <div class="req-field">
+            <span class="req-field-label">요구사항 명칭</span>
+            <input class="form-control" id="reqFormTitle" value="${esc(v.title)}" placeholder="요구사항 명칭을 입력하세요">
+          </div>
+          <div class="req-field"><span class="req-field-label">요구사항 정의</span><textarea class="form-control" id="reqFormDefinition">${esc(v.definition)}</textarea></div>
+          <div class="req-field"><span class="req-field-label">세부내용</span><textarea class="form-control" id="reqFormDetails">${esc(v.details)}</textarea></div>
+          <div class="req-field"><span class="req-field-label">수행방안</span><textarea class="form-control" id="reqFormApproach">${esc(v.approach)}</textarea></div>
+          <div class="req-field"><span class="req-field-label">변경내역</span><textarea class="form-control" id="reqFormChangeNote">${esc(v.change_note)}</textarea></div>
+          <div class="req-field"><span class="req-field-label">변경근거</span><textarea class="form-control" id="reqFormChangeBasis">${esc(v.change_basis)}</textarea></div>
+        </div>
+        <div class="req-edit-actions">
+          <button class="btn btn-secondary" type="button" onclick="cancelReqForm()">취소</button>
+          <button class="btn btn-critical-primary" type="button" onclick="saveReqForm(${isAdd ? 'null' : row.id})">저장</button>
+        </div>`;
+      setTimeout(() => document.getElementById('reqFormTitle')?.focus(), 30);
+    }
+
+    async function cancelReqForm() {
+      const row = _reqSelectedId != null ? reqFindById(_reqSelectedId) : null;
+      if (reqFormIsDirty(_reqMode === 'add' ? null : row)) {
+        const ok = await confirmDialog('저장하지 않은 변경 내용이 있습니다. 취소하시겠습니까?', { title: '변경 내용 취소', okLabel: '취소', okClass: 'btn-delete' });
+        if (!ok) return;
+      }
+      _reqMode = row ? 'view' : 'view';
+      if (_reqMode === 'view' && !row) _reqSelectedId = null;
+      renderReqDetail();
+    }
+
+    async function saveReqForm(id) {
+      const v = reqReadForm();
+      if (!v.title) { showToast('요구사항 명칭을 입력해 주세요.', 'err'); return; }
+      if (!v.code) { showToast('고유번호를 입력해 주세요.', 'err'); return; }
+      if (!v.category) { showToast('요구사항 분류를 입력해 주세요.', 'err'); return; }
+      const isAdd = id == null;
+      if (isAdd && !/^EXR-\d+$/i.test(v.code)) { showToast("추가 요구사항의 고유번호는 'EXR-숫자' 형식이어야 합니다. 예: EXR-001", 'err'); return; }
+      const codeKey = v.code.toLowerCase();
+      const dup = _reqAll.some(r => r.id !== id && (r.code || '').trim().toLowerCase() === codeKey);
+      if (dup) { showToast('이미 사용 중인 고유번호입니다.', 'err'); return; }
+
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      try {
+        if (isAdd) {
+          const sortOrder = _reqAll.length ? Math.max(..._reqAll.map(r => r.sort_order)) + 1 : 1;
+          const { data, error } = await client.from('wbs_gen_requirements').insert({
+            project_id: _currentProject.id, code: v.code, category: REQ_CATEGORY_EXTRA, title: v.title,
+            definition: v.definition || null, details: v.details || null, approach: v.approach || null,
+            change_note: v.change_note || null, change_basis: v.change_basis || null,
+            sort_order: sortOrder, is_extra: true
+          }).select('*').single();
+          if (error) throw error;
+          _reqAll.push(reqRowFromDb(data));
+          _reqSelectedId = data.id;
+          showToast('요구사항을 추가했습니다.', 'ok');
+        } else {
+          const existing = reqFindById(id);
+          const { data, error } = await client.from('wbs_gen_requirements').update({
+            code: existing.is_extra ? v.code : existing.code,
+            category: v.category, title: v.title,
+            definition: v.definition || null, details: v.details || null, approach: v.approach || null,
+            change_note: v.change_note || null, change_basis: v.change_basis || null,
+            updated_at: new Date().toISOString()
+          }).eq('id', id).select('*').single();
+          if (error) throw error;
+          const idx = _reqAll.findIndex(r => r.id === id);
+          if (idx !== -1) _reqAll[idx] = reqRowFromDb(data);
+          showToast('요구사항을 수정했습니다.', 'ok');
+        }
+      } catch (e) {
+        console.error('요구사항 저장 오류:', e);
+        showToast('저장 중 오류가 발생했습니다.', 'err');
+        return;
+      }
+      _reqMode = 'view';
+      renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+    }
+
+    async function onClickReqDelete(id) {
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 요구사항을 삭제할 수 없습니다.')) return;
+      const row = reqFindById(id);
+      if (!row) return;
+      const ok = await confirmDialog(`'${row.title}'(${row.code})을(를) 삭제하시겠습니까? 삭제한 요구사항은 복구할 수 없습니다.`, { title: '요구사항 삭제', okLabel: '삭제', okClass: 'btn-delete' });
+      if (!ok) return;
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      try {
+        const { error } = await client.from('wbs_gen_requirements').delete().eq('id', id);
+        if (error) throw error;
+      } catch (e) {
+        console.error('요구사항 삭제 오류:', e);
+        showToast('삭제 중 오류가 발생했습니다.', 'err');
+        return;
+      }
+      _reqAll = _reqAll.filter(r => r.id !== id);
+      if (_reqSelectedId === id) { _reqSelectedId = null; _reqMode = 'view'; }
+      showToast('요구사항을 삭제했습니다.', 'ok');
+      renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+    }
+
+    async function copyReqLink(id) {
+      const row = reqFindById(id);
+      if (!row) return;
+      const url = `${location.origin}${location.pathname}?reqItem=${encodeURIComponent(row.code)}#requirements`;
+      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
+      catch (e) { copyFallbackDialog(url, '요구사항 링크'); }
+    }
+
+    /* ----- 엑셀 업로드(검증 → 전체 교체) ----- */
+    function onClickReqUpload() {
+      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 업로드할 수 없습니다.')) return;
+      const input = document.getElementById('reqFileInput');
+      input.value = '';
+      input.click();
+    }
+
+    function parseReqWorkbookRows(wb) {
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+    }
+
+    // 업로드 행 검증: 헤더 일치, 빈 파일, 필수값 누락, 고유번호 중복, No 순서 오류를 모두 모아 보고(V09~V11)
+    function validateReqUploadRows(rows) {
+      const errors = [];
+      if (!rows || !rows.length) { errors.push({ row: '-', code: '-', col: '-', reason: '빈 파일입니다.' }); return { errors, parsed: [] }; }
+      const headerIdx = rows.findIndex(r => REQ_HEADER.every((h, i) => String(r[i] ?? '').trim() === h));
+      if (headerIdx === -1) {
+        errors.push({ row: '-', code: '-', col: '-', reason: `헤더가 양식과 다릅니다. (${REQ_HEADER.join(', ')} 순서여야 합니다)` });
+        return { errors, parsed: [] };
+      }
+      // 끝부분의 완전히 빈 행(엑셀 사용 범위 꼬리)만 건너뛰고, 중간 빈 행은 오류로 집계함(V11)
+      let lastDataIdx = rows.length - 1 - headerIdx - 1;
+      while (lastDataIdx >= 0 && !rows[headerIdx + 1 + lastDataIdx].some(c => String(c ?? '').trim() !== '')) lastDataIdx--;
+      const dataRows = rows.slice(headerIdx + 1, headerIdx + 1 + lastDataIdx + 1);
+      if (!dataRows.length) { errors.push({ row: '-', code: '-', col: '-', reason: '데이터 행이 없습니다.' }); return { errors, parsed: [] }; }
+
+      const parsed = []; const seenCodes = new Map();
+      dataRows.forEach((r, i) => {
+        const rowNum = i + 1;
+        if (!r.some(c => String(c ?? '').trim() !== '')) {
+          errors.push({ row: rowNum, code: '-', col: '-', reason: '모든 항목이 비어 있는 행입니다.' });
+          return;
+        }
+        const no = String(r[0] ?? '').trim();
+        const code = String(r[1] ?? '').trim();
+        const category = String(r[2] ?? '').trim();
+        const title = String(r[3] ?? '').trim();
+        const definition = String(r[4] ?? '').trim();
+        const details = String(r[5] ?? '').trim();
+        const approach = String(r[6] ?? '').trim();
+        const change_note = String(r[7] ?? '').trim();
+        const change_basis = String(r[8] ?? '').trim();
+
+        if (String(rowNum) !== no) errors.push({ row: rowNum, code: code || '-', col: 'No', reason: `No가 순서(${rowNum})와 다릅니다.` });
+        if (!code) errors.push({ row: rowNum, code: '-', col: '고유번호', reason: '고유번호가 비어 있습니다.' });
+        if (!category) errors.push({ row: rowNum, code: code || '-', col: '요구사항 분류', reason: '요구사항 분류가 비어 있습니다.' });
+        if (!title) errors.push({ row: rowNum, code: code || '-', col: '요구사항 명칭', reason: '요구사항 명칭이 비어 있습니다.' });
+        if (code) {
+          const key = code.toLowerCase();
+          if (seenCodes.has(key)) errors.push({ row: rowNum, code, col: '고유번호', reason: `${rowNum}행과 ${seenCodes.get(key)}행의 고유번호가 중복됩니다.` });
+          else seenCodes.set(key, rowNum);
+        }
+        const isExtra = category === REQ_CATEGORY_EXTRA && /^EXR-\d+$/i.test(code);
+        parsed.push({ code, category, title, definition, details, approach, change_note, change_basis, sort_order: rowNum, is_extra: isExtra });
+      });
+      return { errors, parsed };
+    }
+
+    async function onReqFileSelected(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      let wb;
+      try { wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); }
+      catch (e) { showToast('엑셀 파일을 읽을 수 없습니다.', 'err'); return; }
+      const { errors, parsed } = validateReqUploadRows(parseReqWorkbookRows(wb));
+      if (errors.length) { openReqUploadErrorModal(errors); return; }
+      _reqPendingUpload = parsed;
+      openReqReplaceModal();
+    }
+
+    function openReqUploadErrorModal(errors) {
+      document.getElementById('reqUploadErrorSummary').textContent = `오류 ${errors.length}건이 있어 업로드를 진행할 수 없습니다. 오류를 수정한 뒤 다시 업로드해 주세요.`;
+      document.querySelector('#reqUploadErrorTable tbody').innerHTML =
+        errors.map(e => `<tr><td>${esc(e.row)}</td><td>${esc(e.code)}</td><td>${esc(e.col)}</td><td>${esc(e.reason)}</td></tr>`).join('');
+      setModalOpen(document.getElementById('reqUploadErrorOverlay'), true);
+    }
+    function closeReqUploadErrorModal() { setModalOpen(document.getElementById('reqUploadErrorOverlay'), false); }
+
+    function openReqReplaceModal() {
+      const n = _reqPendingUpload ? _reqPendingUpload.length : 0;
+      document.getElementById('reqReplaceMessage').textContent = _reqAll.length
+        ? `기존 요구사항 ${_reqAll.length}건이 업로드한 ${n}건으로 교체됩니다.`
+        : `요구사항 ${n}건을 새로 등록합니다.`;
+      setModalOpen(document.getElementById('reqReplaceOverlay'), true);
+    }
+    function closeReqReplaceModal() {
+      setModalOpen(document.getElementById('reqReplaceOverlay'), false);
+      _reqPendingUpload = null;
+    }
+    // 서버(Postgres RPC)에서 삭제·삽입·개정번호 증가를 한 트랜잭션으로 처리 — 중간 실패 시 전부 롤백(가이드 R1 실패 처리)
+    async function confirmReqReplace() {
+      if (!_reqPendingUpload) return;
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      try {
+        const { data, error } = await client.rpc('replace_requirements', {
+          p_project_id: _currentProject.id, p_expected_revision: _reqRevision, p_rows: _reqPendingUpload
+        });
+        if (error) {
+          if (String(error.message || '').includes('revision_conflict')) {
+            showToast('다른 곳에서 먼저 저장해 반영되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'err');
+          } else {
+            console.error('요구사항 전체 교체 오류:', error);
+            showToast('교체 중 오류가 발생했습니다.', 'err');
+          }
+          return;
+        }
+        showToast(`요구사항 ${data.count}건으로 교체했습니다.`, 'ok');
+      } catch (e) {
+        console.error('요구사항 전체 교체 오류:', e);
+        showToast('교체 중 오류가 발생했습니다.', 'err');
+        return;
+      }
+      closeReqReplaceModal();
+      _reqLoadedProjectId = null; // 강제로 다시 불러오도록
+      await renderReqPage();
+    }
+
+    /* ----- 엑셀 출력(서식 재현, ExcelJS) ----- */
+    function reqThinBorder() {
+      const side = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+      return { top: side, bottom: side, left: side, right: side };
+    }
+    async function buildReqWorkbook(rows) {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('요구사항 명세서', { views: [{ state: 'frozen', ySplit: 2 }] });
+      ws.columns = REQ_COL_WIDTHS.map(w => ({ width: w }));
+      ws.mergeCells('A1:I1');
+      const titleCell = ws.getCell('A1');
+      titleCell.value = `${_currentProject ? _currentProject.name : ''} 요구사항 명세서`;
+      titleCell.font = { name: '나눔고딕', size: 30, bold: true };
+      titleCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      ws.getRow(1).height = 83.25;
+
+      const headerRow = ws.getRow(2);
+      REQ_HEADER.forEach((h, i) => {
+        const cell = headerRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { name: '나눔고딕', size: 10, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCE6F1' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = reqThinBorder();
+      });
+
+      rows.forEach((r, i) => {
+        const row = ws.getRow(3 + i);
+        const values = [i + 1, r.code, r.category, r.title, r.definition, r.details, r.approach, r.change_note, r.change_basis];
+        values.forEach((val, ci) => {
+          const cell = row.getCell(ci + 1);
+          cell.value = val;
+          cell.alignment = ci <= 2 ? { horizontal: 'center', vertical: 'top', wrapText: true } : { horizontal: 'left', vertical: 'top', wrapText: true };
+          cell.border = reqThinBorder();
+        });
+      });
+      return wb;
+    }
+    async function reqDownloadWorkbook(rows, filenameSuffix) {
+      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
+      const wb = await buildReqWorkbook(rows);
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `요구사항명세서_${reqSafeFileName(_currentProject.name)}_${filenameSuffix}_${dateStr}.xlsx`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+    function downloadReqTemplate() { reqDownloadWorkbook([], '양식'); }
+    function downloadReqAll() { reqDownloadWorkbook(_reqAll, '전체'); }
+    function downloadReqSearch() { reqDownloadWorkbook(reqFilteredList(), '검색결과'); }
 
     /* ===================== 토스트 ===================== */
     // 가이드 5.9: 우측 상단 토스트. 성공·정보는 3초 후 자동으로 닫히고 오류는 사용자가 닫을 때까지 유지합니다.
@@ -2843,7 +3420,7 @@
       document.getElementById('saveBar').classList.remove('visible');
       initFilters(); renderAll();
       resetMemberFilter();
-      updateHistoryCount(); populateFileSelect(); renderMembersPage();
+      updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage();
       getCombinedHistoryList().then(all => {
         const latest = all
           .filter(r => r.wbsDate && parseDate(r.wbsDate))
@@ -2962,7 +3539,7 @@
           TODAY = startOfDay(new Date());
           document.getElementById('saveBar').classList.remove('visible');
           initFilters(); renderAll();
-          updateHistoryCount(); populateFileSelect(); renderMembersPage();
+          updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage();
         }
         renderProjectList();
       });
