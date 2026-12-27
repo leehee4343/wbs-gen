@@ -2470,7 +2470,10 @@
     }
     async function attachUploadFile(projectId, file) {
       const client = getSupabaseClient();
-      const key = `${projectId}/${crypto.randomUUID()}-${reqSafeFileName(file.name)}`;
+      // 원본 파일명(한글·공백·괄호 등)을 그대로 object key에 쓰면 Storage가 "Invalid key"로 거부한다.
+      // 키는 ASCII(UUID+확장자)만 쓰고, 원본 파일명은 DB의 original_name에 따로 저장해 화면·다운로드에 쓴다(DF-040)
+      const ext = attachExt(file.name);
+      const key = `${projectId}/${crypto.randomUUID()}${ext ? '.' + ext : ''}`;
       const { error } = await client.storage.from(ATTACH_BUCKET).upload(key, file, { contentType: file.type || undefined, upsert: false });
       if (error) throw error;
       return key;
