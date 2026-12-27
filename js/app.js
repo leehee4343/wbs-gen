@@ -2524,7 +2524,7 @@
       if (isProjectChange) {
         await applyLinkItemParam('p-' + type, async id => {
           const row = await postFetchDetail(id);
-          return (row && row.project_id === projectId) ? row : null;
+          return (row && row.project_id === projectId && row.board_type === type) ? row : null;
         }, id => selectPost(type, id));
       }
     }
@@ -2601,7 +2601,8 @@
       updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); backToPostList(type); return; }
-      const { data, error } = await client.from('wbs_gen_posts').select('*').eq('id', id).maybeSingle();
+      // board_type 비교 없이 id만 보면 주간보고서 id로 회의록 페이지를 열어도 내용이 보였다(DF-039)
+      const { data, error } = await client.from('wbs_gen_posts').select('*').eq('id', id).eq('board_type', type).maybeSingle();
       if (st.selectedId !== id) return; // 그 사이 다른 항목으로 이동
       if (error || !data) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); backToPostList(type); return; }
       st.detail = data;
