@@ -726,6 +726,9 @@
     let _pendingPage = '';
 
     function _openAuthModal(desc) {
+      // 상단 관리자 로그인 버튼으로 직접 연 경우(desc 없음)는 모달 제목이 이미 안내 역할을 하므로 중복되는 안내 박스를 숨김
+      const noticeBox = document.getElementById('authNoticeBox');
+      if (noticeBox) noticeBox.hidden = !desc;
       document.getElementById('authCardDesc').textContent = desc || '관리자 확인 후 이용할 수 있습니다.';
       setModalOpen(document.getElementById('authOverlay'), true);
       const inp = document.getElementById('authPwInput');
@@ -765,7 +768,7 @@
     function onClickAdminLogin() {
       _pendingPage = '';
       _authCallback = null;
-      _openAuthModal('관리자 로그인');
+      _openAuthModal();
     }
 
     function onClickAdminLogout() {
