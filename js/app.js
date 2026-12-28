@@ -2461,6 +2461,40 @@
       await renderReqPage();
     }
 
+    // 전체 삭제 — replace_requirements RPC를 빈 목록으로 호출(교체와 같은 트랜잭션·개정번호 충돌 검사를 그대로 탄다)
+    async function onClickReqDeleteAll() {
+      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 요구사항을 삭제할 수 없습니다.')) return;
+      if (!_reqAll.length) { showToast('삭제할 요구사항이 없습니다.', ''); return; }
+      const ok = await confirmDialog(
+        `등록된 요구사항 ${_reqAll.length}건을 모두 삭제합니다. 삭제한 요구사항은 복구할 수 없습니다.`,
+        { title: '요구사항 전체 삭제', okLabel: '전체 삭제', okClass: 'btn-delete' }
+      );
+      if (!ok) return;
+      const client = getSupabaseClient();
+      if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
+      try {
+        const { error } = await client.rpc('replace_requirements', {
+          p_project_id: _currentProject.id, p_expected_revision: _reqRevision, p_rows: []
+        });
+        if (error) {
+          if (String(error.message || '').includes('revision_conflict')) {
+            showToast('다른 곳에서 먼저 저장해 반영되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'err');
+          } else {
+            console.error('요구사항 전체 삭제 오류:', error);
+            showToast('삭제 중 오류가 발생했습니다.', 'err');
+          }
+          return;
+        }
+      } catch (e) {
+        console.error('요구사항 전체 삭제 오류:', e);
+        showToast('삭제 중 오류가 발생했습니다.', 'err');
+        return;
+      }
+      showToast('요구사항을 모두 삭제했습니다.', 'ok');
+      _reqLoadedProjectId = null; // 강제로 다시 불러오도록
+      await renderReqPage();
+    }
+
     /* ----- 엑셀 출력(서식 재현, ExcelJS) ----- */
     function reqThinBorder() {
       const side = { style: 'thin', color: { argb: 'FFBFBFBF' } };
