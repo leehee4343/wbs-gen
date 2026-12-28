@@ -224,11 +224,11 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
 }
 .nav-section-label:first-child { padding-top: 4px; }
 
-/* 사이드바 메뉴 그룹 펼침·접힘(일정·공정율 분석/관리자 전용 서비스, FN-신규) */
+/* 사이드바 메뉴 그룹 펼침·접힘(일정·공정율 분석/관리자 전용 서비스, FN-신규) — 디자인 가이드 4.2 "모든 1차 메뉴는 아이콘을 반드시 표시"에 맞춰 그룹 헤더도 1Depth 아이콘을 쓴다 */
 .nav-section-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   width: 100%;
   padding: 16px 12px 6px;
   background: none;
@@ -237,6 +237,7 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
   text-align: left;
   cursor: pointer;
 }
+.nav-section-toggle .icon { width: 20px; height: 20px; flex-shrink: 0; stroke: url(#navIconGradient); }
 .nav-section-toggle .nav-section-label { padding: 0; flex: 1; min-width: 0; }
 .nav-section-chevron { flex-shrink: 0; display: inline-flex; color: var(--text-muted); transition: transform var(--transition-fast); }
 .nav-section-toggle:hover .nav-section-label,
@@ -265,6 +266,13 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
 .nav-item .icon { width: 20px; height: 20px; flex-shrink: 0; stroke: url(#navIconGradient); }   /* 1Depth 아이콘 공통 블루→그린 그라데이션(UI-02) */
 .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+/* 2Depth(.nav-section-body 안)는 가이드 4.2대로 아이콘 대신 5px 블릿만 쓰고 18px 들여쓴다 */
+.nav-section-body { padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.nav-section-body .nav-item { gap: 8px; }
+.nav-bullet { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; opacity: 0.55; }
+.nav-item.active .nav-bullet { opacity: 1; }
+.nav-section-body .nav-item.active { background: #f1f5f9; }
+
 .nav-count {
   flex-shrink: 0;
   min-width: 26px;
@@ -286,8 +294,10 @@ body.sidebar-collapsed .sidebar { width: var(--sidebar-collapsed-width); }
 body.sidebar-collapsed .nav-section-label,
 body.sidebar-collapsed .nav-section-toggle { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
 body.sidebar-collapsed .nav-section-label:first-child { border-top: 0; margin-top: 0; }
-body.sidebar-collapsed .nav-section-chevron { display: none; }
+body.sidebar-collapsed .nav-section-chevron,
+body.sidebar-collapsed .nav-section-toggle .icon { display: none; }
 body.sidebar-collapsed .nav-section:not(.open) > .nav-section-body { display: block; }   /* 아이콘 축소 모드에서는 그룹 접힘을 적용하지 않음 */
+body.sidebar-collapsed .nav-section-body { padding-left: 0; }   /* 접힘 모드에서는 1Depth 아이콘과 같은 가운데 축에 블릿을 맞춤 */
 body.sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
 body.sidebar-collapsed .nav-label,
 body.sidebar-collapsed .nav-count { display: none !important; }
@@ -1260,8 +1270,9 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .sidebar { width: var(--sidebar-collapsed-width); }
   .nav-section-label,
   .nav-section-toggle { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
-  .nav-section-chevron { display: none; }
+  .nav-section-chevron, .nav-section-toggle .icon { display: none; }
   .nav-section:not(.open) > .nav-section-body { display: block; }
+  .nav-section-body { padding-left: 0; }
   .nav-item { justify-content: center; padding: 0; }
   .nav-label, .nav-count { display: none !important; }
   .main-content { padding: 16px 16px 32px; }
