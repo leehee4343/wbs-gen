@@ -1410,7 +1410,8 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 /* 디자인 가이드 5.3·5.3.2 데이터 그리드(.data-grid) — 헤더 고정 + 가로 스크롤 + 열 너비 조절(5.3.3), 2026-12-28 */
 .data-grid { border: 1px solid var(--border-divider); border-radius: 8px; overflow: hidden; }
 .data-grid-scroll { overflow: auto; max-height: 640px; }
-.data-grid-table { width: 100%; min-width: 2012px; border-collapse: collapse; font-size: 13px; font-weight: 400; color: var(--text-main); }
+/* 처음 열 때는 컨테이너 폭 100%에 자동 배분(table-layout 기본값 auto)되어 모든 열이 스크롤 없이 보임. 사용자가 리사이즈 핸들로 늘리면 그 열부터 px 고정폭으로 바뀌어(applyReqGridColWidths) 합이 컨테이너를 넘을 때만 가로 스크롤이 생김(2026-12-28 사용자 결정) */
+.data-grid-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 400; color: var(--text-main); }
 .data-grid-table th {
   height: 40px; box-sizing: border-box; padding: 11px 10px;
   text-align: center; vertical-align: middle; font-weight: 400; white-space: nowrap;
