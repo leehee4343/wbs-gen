@@ -719,7 +719,7 @@
     }
 
     /* ===== 관리자 인증 ===== */
-    const PROTECTED_PAGES = new Set(['p-upload', 'p-history', 'p-members', 'p-mail']);   // 관리자 전용 서비스 메뉴 전체(DF-024)
+    const PROTECTED_PAGES = new Set(['p-upload', 'p-members', 'p-mail']);   // 관리자 전용 서비스 메뉴 전체(DF-024). 분석 결과 조회는 공개 조회 기능으로 분리(일정·공정율 분석 하위)
     // 새로고침해도 현재 화면을 유지하도록 로그인 상태를 이 탭에만 보관(탭을 닫으면 해제)
     const AUTH_SESSION_KEY = 'wbs_admin_authed';
     let _authed = (() => { try { return sessionStorage.getItem(AUTH_SESSION_KEY) === '1'; } catch (e) { return false; } })();
@@ -741,7 +741,7 @@
       if ((!PROTECTED_PAGES.has(pageId) && !projectLocked) || _authed) { navigateTo(pageId); return; }
       _pendingPage = pageId;
       _authCallback = null;
-      const menuName = { 'p-upload': 'WBS 업데이트', 'p-history': '분석 결과 조회', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기' }[pageId];
+      const menuName = { 'p-upload': 'WBS 업데이트', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기' }[pageId];
       _openAuthModal(menuName ? `${menuName} 메뉴는 관리자 확인 후 이용할 수 있습니다.` : '비활성 프로젝트의 자료는 관리자 확인 후 볼 수 있습니다.');   // DF-005
     }
 
