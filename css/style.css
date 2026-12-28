@@ -1318,7 +1318,6 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .req-count-summary { font-size: 13px; color: var(--text-muted); margin-left: auto; }
 
 .req-layout { display: flex; align-items: flex-start; gap: 0; border: 1px solid var(--border-divider); border-radius: var(--radius-lg); overflow: hidden; min-height: 460px; }
-.req-layout[hidden] { display: none; }
 .req-tree-panel { width: 30%; min-width: 220px; max-width: 360px; border-right: 1px solid var(--border-divider); background: var(--bg-subtle); display: flex; flex-direction: column; max-height: 640px; }
 .req-layout.tree-hidden .req-tree-panel { display: none; }
 .req-tree-tools { display: flex; align-items: center; gap: 6px; padding: 10px 10px; border-bottom: 1px solid var(--border-divider); }
@@ -1420,7 +1419,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .app-header, header, .sidebar, .app-footer, footer, .toast-stack, .modal-backdrop,
   .breadcrumb, .page-tools, .btn, button, select, .save-bar, .upload-zone, .hist-toolbar, .list-controls, .pagination-controls,
   .filter-bar, .card-meta a, .more-link, .ejs-panel, .mail-actions, .inactive-project-banner,
-  .req-action-row, .req-tree-tools, .req-tree-restore, .req-detail-actions, .req-edit-actions, .req-table-wrap,
+  .req-action-row, .req-tree-tools, .req-tree-restore, .req-detail-actions, .req-edit-actions,
   .post-toolbar-actions, .post-detail-actions, .post-edit-actions, .post-attach-actions { display: none !important; }
   .app-container { display: block !important; }
   .main-content { padding: 0 !important; width: auto !important; }

@@ -830,7 +830,7 @@
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
     const PAGE_ROUTES = {
       'p-dash': 'dashboard', 'p-this': 'this-week', 'p-next': 'next-week', 'p-delay': 'delay',
-      'p-all': 'schedule', 'p-req': 'requirements', 'p-weekly': 'weekly', 'p-minutes': 'minutes',
+      'p-all': 'schedule', 'p-req': 'requirements', 'p-req-table': 'requirements-table', 'p-weekly': 'weekly', 'p-minutes': 'minutes',
       'p-upload': 'upload', 'p-history': 'history', 'p-members': 'members', 'p-mail': 'mail'
     };
     let _startRoutePending = true;
@@ -936,7 +936,8 @@
     function navigateTo(pageId) {
       document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
-      const nav = document.querySelector(`.nav-item[data-page="${pageId}"]`);
+      const navPageId = pageId === 'p-req-table' ? 'p-req' : pageId;  // 표 보기는 사이드바 하위 탭이라 "요구사항 명세서" 메뉴를 그대로 활성 표시
+      const nav = document.querySelector(`.nav-item[data-page="${navPageId}"]`);
       if (nav) { nav.classList.add('active'); expandNavSectionFor(nav); }
       const page = document.getElementById(pageId);
       if (page) page.classList.add('on');
@@ -946,6 +947,7 @@
       if (pageId === 'p-members') { resetMemberFilter(); renderMembersPage(); }
       if (pageId === 'p-mail') renderMailPage();
       if (pageId === 'p-req') renderReqPage();
+      if (pageId === 'p-req-table') renderReqTablePage();
       if (pageId === 'p-weekly') renderPostPage('weekly');
       if (pageId === 'p-minutes') renderPostPage('minutes');
     }
@@ -1831,7 +1833,6 @@
     let _reqMode = 'view';         // view | edit | add
     let _reqOpenCats = new Set();  // 펼쳐진 분류(검색·분류 선택 중에는 무시하고 전체 펼침)
     let _reqPendingUpload = null;  // 업로드 검증을 통과해 교체 확인을 기다리는 행 배열
-    let _reqViewMode = 'card';     // card | table(엑셀 양식 그대로 — 전체 9열 표, FN 요청(2026-12-28))
 
     function reqRowFromDb(row) {
       return {
@@ -1897,39 +1898,41 @@
       if (!treeEl) return; // 페이지가 아직 렌더링되지 않은 시점(초기 로드 순서) 방지
       if (!_currentProject) {
         _reqAll = []; _reqRevision = null; _reqLoadedProjectId = null; _reqSelectedId = null; _reqMode = 'view';
-        renderReqCategoryOptions(); renderReqListView(); renderReqDetail(); updateReqNavCount();
+        renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
         return;
       }
       const projectId = _currentProject.id;
       const isProjectChange = _reqLoadedProjectId !== projectId;
       if (isProjectChange) {
         _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set();
-        const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = '';
-        const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = '';
       }
       treeEl.innerHTML = '<div class="req-tree-empty">불러오는 중…</div>';
       await reqLoadForProject(projectId);
       if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
       _reqLoadedProjectId = projectId;
-      renderReqCategoryOptions(); renderReqListView(); renderReqDetail(); updateReqNavCount();
+      renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
       if (isProjectChange) await applyLinkItemParam('p-req', id => reqFindById(id), selectReqItem);
     }
 
-    function setReqViewMode(mode) {
-      _reqViewMode = mode;
-      document.querySelectorAll('.req-view-tab').forEach(b => {
-        const on = b.dataset.view === mode;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-      const layout = document.getElementById('reqLayout');
-      const tableWrap = document.getElementById('reqTableWrap');
-      if (layout) layout.hidden = mode === 'table';
-      if (tableWrap) tableWrap.hidden = mode !== 'table';
-      renderReqListView();
-    }
-    function renderReqListView() {
-      if (_reqViewMode === 'table') renderReqTable(); else renderReqTree();
+    // 표 보기(엑셀 양식) — 카드 보기와 별도 주소(#requirements-table)의 화면. 카드 보기와 같은 전역 상태(_reqAll 등)를 쓴다
+    async function renderReqTablePage() {
+      const wrap = document.getElementById('reqTableWrap');
+      if (!wrap) return;
+      if (!_currentProject) {
+        _reqAll = []; _reqRevision = null; _reqLoadedProjectId = null;
+        renderReqCategoryOptions(); renderReqTable(); updateReqNavCount();
+        return;
+      }
+      const projectId = _currentProject.id;
+      const isProjectChange = _reqLoadedProjectId !== projectId;
+      if (isProjectChange) {
+        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set();
+      }
+      wrap.innerHTML = '<div class="req-tree-empty">불러오는 중…</div>';
+      await reqLoadForProject(projectId);
+      if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
+      _reqLoadedProjectId = projectId;
+      renderReqCategoryOptions(); renderReqTable(); updateReqNavCount();
     }
 
     function updateReqNavCount() {
@@ -1939,23 +1942,36 @@
       else badge.hidden = true;
     }
 
+    // 카드 보기(#reqFilterCategory)·표 보기(#reqTableFilterCategory) 두 화면이 같은 분류·검색 상태를 공유하므로 둘 다 같이 채운다
     function renderReqCategoryOptions() {
-      const sel = document.getElementById('reqFilterCategory');
-      if (!sel) return;
       const cats = reqCategories();
       const current = _reqCategoryFilter;
-      sel.innerHTML = '<option value="">전체 분류</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      sel.value = cats.includes(current) ? current : '';
-      _reqCategoryFilter = sel.value;
+      const optionsHtml = '<option value="">전체 분류</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      ['reqFilterCategory', 'reqTableFilterCategory'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) sel.innerHTML = optionsHtml;
+      });
+      _reqCategoryFilter = cats.includes(current) ? current : '';
+      syncReqFilterInputs();
+    }
+    function syncReqFilterInputs() {
+      const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = _reqCategoryFilter;
+      const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = _reqKeyword;
+      const catSel2 = document.getElementById('reqTableFilterCategory'); if (catSel2) catSel2.value = _reqCategoryFilter;
+      const kwInput2 = document.getElementById('reqTableSearchKeyword'); if (kwInput2) kwInput2.value = _reqKeyword;
     }
 
     function renderReqCountSummary() {
-      const el = document.getElementById('reqCountSummary');
-      if (!el) return;
-      if (!_currentProject || !_reqAll.length) { el.textContent = ''; return; }
-      const list = reqFilteredList();
-      const filtered = !!(_reqKeyword.trim() || _reqCategoryFilter);
-      el.textContent = filtered ? `전체 ${_reqAll.length}건 중 검색 결과 ${list.length}건` : `전체 ${_reqAll.length}건`;
+      const text = (!_currentProject || !_reqAll.length) ? ''
+        : (() => {
+          const list = reqFilteredList();
+          const filtered = !!(_reqKeyword.trim() || _reqCategoryFilter);
+          return filtered ? `전체 ${_reqAll.length}건 중 검색 결과 ${list.length}건` : `전체 ${_reqAll.length}건`;
+        })();
+      ['reqCountSummary', 'reqTableCountSummary'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      });
     }
 
     function renderReqTree() {
@@ -2005,14 +2021,12 @@
       const layout = document.getElementById('reqLayout');
       layout.classList.toggle('tree-hidden');
     }
-    function onReqCategoryChange(value) { _reqCategoryFilter = value; renderReqListView(); }
-    function onReqSearchInput(value) { _reqKeyword = value; renderReqListView(); }
-    function resetReqFilter() {
-      _reqCategoryFilter = ''; _reqKeyword = '';
-      const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = '';
-      const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = '';
-      renderReqListView();
-    }
+    function onReqCategoryChange(value) { _reqCategoryFilter = value; syncReqFilterInputs(); renderReqTree(); }
+    function onReqSearchInput(value) { _reqKeyword = value; syncReqFilterInputs(); renderReqTree(); }
+    function resetReqFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTree(); }
+    function onReqTableCategoryChange(value) { _reqCategoryFilter = value; syncReqFilterInputs(); renderReqTable(); }
+    function onReqTableSearchInput(value) { _reqKeyword = value; syncReqFilterInputs(); renderReqTable(); }
+    function resetReqTableFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTable(); }
 
     // 표 보기 — 엑셀 업로드 양식과 같은 9열을 그대로 보여준다(No는 현재 필터링된 목록 안에서 다시 매김, 다운로드와 동일한 규칙)
     function renderReqTable() {

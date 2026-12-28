@@ -426,8 +426,8 @@
             <div class="req-action-row">
               <div class="req-action-row-left">
                 <div class="req-view-tabs" role="tablist" aria-label="요구사항 보기 방식">
-                  <button type="button" class="btn btn-secondary btn-row req-view-tab active" data-view="card" onclick="setReqViewMode('card')" role="tab" aria-selected="true">카드 보기</button>
-                  <button type="button" class="btn btn-secondary btn-row req-view-tab" data-view="table" onclick="setReqViewMode('table')" role="tab" aria-selected="false">표 보기(엑셀 양식)</button>
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab active" role="tab" aria-selected="true">카드 보기</button>
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab" role="tab" aria-selected="false" onclick="requireAuth('p-req-table')">표 보기(엑셀 양식)</button>
                 </div>
                 <div class="req-excel-actions">
                   <button class="btn btn-secondary" type="button" onclick="copyListLink('p-req')">링크 복사</button>
@@ -461,7 +461,45 @@
             </button>
             <div class="req-detail" id="reqDetail"></div>
           </div>
-          <div class="req-table-wrap" id="reqTableWrap" hidden></div>
+        </div>
+      </section>
+
+      <!-- ================= 요구사항 명세서 — 표 보기(엑셀 양식) ================= -->
+      <section class="page" id="p-req-table">
+        <div class="page-header">
+          <h1 class="page-title">요구사항 명세서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">요구사항 명세서</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">표 보기</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="card-header req-toolbar">
+            <div class="filter-row">
+              <select id="reqTableFilterCategory" aria-label="요구사항 분류" onchange="onReqTableCategoryChange(this.value)">
+                <option value="">전체 분류</option>
+              </select>
+              <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" oninput="onReqTableSearchInput(this.value)">
+              <button class="btn btn-secondary" type="button" onclick="resetReqTableFilter()">초기화</button>
+              <span class="req-count-summary" id="reqTableCountSummary"></span>
+            </div>
+            <div class="req-action-row">
+              <div class="req-action-row-left">
+                <div class="req-view-tabs" role="tablist" aria-label="요구사항 보기 방식">
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab" role="tab" aria-selected="false" onclick="requireAuth('p-req')">카드 보기</button>
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab active" role="tab" aria-selected="true">표 보기(엑셀 양식)</button>
+                </div>
+                <div class="req-excel-actions">
+                  <button class="btn btn-secondary" type="button" onclick="copyListLink('p-req-table')">링크 복사</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')">양식 다운로드</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')">전체 다운로드</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')">검색 결과 다운로드</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="req-table-wrap" id="reqTableWrap"></div>
         </div>
       </section>
 
