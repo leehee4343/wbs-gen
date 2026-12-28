@@ -761,6 +761,32 @@
       _openAuthModal(desc || '이 기능은 관리자 확인 후 이용할 수 있습니다.');
     }
 
+    // 우측 상단 관리자 로그인 — 로그인한 관리자에게만 .admin-only 메뉴·버튼이 보인다(FN-신규)
+    function onClickAdminLogin() {
+      _pendingPage = '';
+      _authCallback = null;
+      _openAuthModal('관리자 로그인');
+    }
+
+    function onClickAdminLogout() {
+      _authed = false;
+      try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
+      updateAdminVisibility();
+      showToast('로그아웃되었습니다.', '');
+      const shown = document.querySelector('.page.on')?.id;
+      if (PROTECTED_PAGES.has(shown)) navigateTo('p-dash');
+    }
+
+    function updateAdminVisibility() {
+      document.body.classList.toggle('is-admin-authed', _authed);
+      const loginBtn = document.getElementById('adminLoginBtn');
+      const logoutBtn = document.getElementById('adminLogoutBtn');
+      const chip = document.getElementById('adminStatusChip');
+      if (loginBtn) loginBtn.hidden = _authed;
+      if (logoutBtn) logoutBtn.hidden = !_authed;
+      if (chip) chip.hidden = !_authed;
+    }
+
     // 관리자 비밀번호는 SHA-256 해시값으로만 비교해 소스에 평문을 두지 않음(DF-008).
     // 화면 보호용 확인일 뿐 실제 보안 인증은 아님(4자리 숫자는 대입으로 알아낼 수 있음).
     const ADMIN_PW_SHA256 = '3e7c3d4cf5be91eca62500b41e292c3474ecc0329156d11f682b609c42828df7';
@@ -776,6 +802,7 @@
       if (matched) {
         _authed = true;
         try { sessionStorage.setItem(AUTH_SESSION_KEY, '1'); } catch (e) {}
+        updateAdminVisibility();
         runFileJanitor(); // 관리자 접속 시 고아 첨부파일 정리(백엔드 서버 없이 브라우저가 대신 처리, 운영 결정)
         const targetPage = _pendingPage;
         const callback = _authCallback;
@@ -2175,8 +2202,8 @@
           </div>
           <div class="req-detail-actions">
             <button class="btn btn-secondary btn-row" type="button" onclick="copyReqLink(${row.id})">링크 복사</button>
-            <button class="btn btn-secondary btn-row" type="button" onclick="requireAuthThen(function(){ startReqEdit(${row.id}); }, '요구사항 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
-            <button class="btn btn-delete btn-row" type="button" onclick="requireAuthThen(function(){ onClickReqDelete(${row.id}); }, '요구사항 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+            <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startReqEdit(${row.id}); }, '요구사항 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickReqDelete(${row.id}); }, '요구사항 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
         </div>
         <div class="req-field-list">
@@ -2749,7 +2776,9 @@
       summary.textContent = `총 ${st.total}건`;
       renderListControls('post-' + type, tbody.closest('.table-wrap'), st.total, () => renderPostPage(type));
       if (st.rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">${keyword ? '검색 결과가 없습니다. 검색어를 확인해 주세요.' : ('등록된 ' + POST_BOARD_LABEL[type] + '이(가) 없습니다. 작성 버튼을 눌러 등록해 주세요.')}</td></tr>`;
+        const emptyMsg = keyword ? '검색 결과가 없습니다. 검색어를 확인해 주세요.'
+          : ('등록된 ' + POST_BOARD_LABEL[type] + '이(가) 없습니다.' + (_authed ? ' 작성 버튼을 눌러 등록해 주세요.' : ' 관리자 확인 후 등록할 수 있습니다.'));
+        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">${emptyMsg}</td></tr>`;
         return;
       }
       const offset = listOffset('post-' + type);
@@ -2866,8 +2895,8 @@
             <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
             <button class="btn btn-secondary btn-row" type="button" onclick="copyPostLink('${type}', ${row.id})">링크 복사</button>
             <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
-            <button class="btn btn-secondary btn-row" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
-            <button class="btn btn-delete btn-row" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+            <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
         </div>
         <div class="post-detail-body">
@@ -4524,3 +4553,4 @@
     });
 
     initPageTools();
+    updateAdminVisibility();

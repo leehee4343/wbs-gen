@@ -42,7 +42,7 @@
       <div class="header-group">
         <span class="header-label">프로젝트 :</span>
         <span class="header-value" id="sidebarProjectName">프로젝트 미선택</span>
-        <button class="proj-switch-btn" type="button" onclick="onClickProjectSwitch()" title="프로젝트 전환" aria-label="프로젝트 전환">
+        <button class="proj-switch-btn admin-only" type="button" onclick="onClickProjectSwitch()" title="프로젝트 전환" aria-label="프로젝트 전환">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
         </button>
       </div>
@@ -53,6 +53,18 @@
         <select id="fileSelect" onchange="onFileSelectChange(this.value)" aria-label="기준일 선택">
           <option value="">날짜 선택</option>
         </select>
+      </div>
+      <span class="header-sep" aria-hidden="true"></span>
+      <div class="header-group admin-auth-group">
+        <button class="btn btn-secondary" type="button" id="adminLoginBtn" onclick="onClickAdminLogin()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          관리자 로그인
+        </button>
+        <span class="admin-status-chip" id="adminStatusChip" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="15.5" r="1.5" /></svg>
+          관리자
+        </span>
+        <button class="btn btn-secondary" type="button" id="adminLogoutBtn" onclick="onClickAdminLogout()" hidden>로그아웃</button>
       </div>
     </div>
   </header>
@@ -122,7 +134,7 @@
           <span class="nav-label">회의록</span>
         </div>
 
-        <div class="nav-section open" data-section="admin">
+        <div class="nav-section open admin-only" data-section="admin">
           <button type="button" class="nav-section-toggle" data-section-toggle="admin" aria-expanded="true" aria-controls="navSectionBody-admin">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
@@ -420,13 +432,13 @@
             <div class="req-action-row">
               <div class="req-excel-actions">
                 <button class="btn btn-secondary" type="button" id="reqBtnCopyLink" onclick="copyListLink('p-req')">링크 복사</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
-                <button class="btn btn-secondary" type="button" id="reqBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
-                <button class="btn btn-secondary" type="button" id="reqBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
-                <button class="btn btn-delete" type="button" id="reqBtnDeleteAll" onclick="requireAuthThen(onClickReqDeleteAll, '요구사항 전체 삭제는 관리자 확인 후 이용할 수 있습니다.')">전체 삭제</button>
+                <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
+                <button class="btn btn-delete admin-only" type="button" id="reqBtnDeleteAll" onclick="requireAuthThen(onClickReqDeleteAll, '요구사항 전체 삭제는 관리자 확인 후 이용할 수 있습니다.')">전체 삭제</button>
               </div>
-              <button class="btn btn-critical-primary" type="button" id="reqBtnAdd" onclick="requireAuthThen(onClickReqAdd, '요구사항 추가는 관리자 확인 후 이용할 수 있습니다.')">
+              <button class="btn btn-critical-primary admin-only" type="button" id="reqBtnAdd" onclick="requireAuthThen(onClickReqAdd, '요구사항 추가는 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 추가
               </button>
@@ -482,9 +494,9 @@
             <div class="req-action-row">
               <div class="req-excel-actions">
                 <button class="btn btn-secondary" type="button" id="reqTableBtnCopyLink" onclick="copyListLink('p-req-table')">링크 복사</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
-                <button class="btn btn-secondary" type="button" id="reqTableBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
-                <button class="btn btn-secondary" type="button" id="reqTableBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
               </div>
             </div>
           </div>
@@ -559,7 +571,7 @@
             </div>
             <div class="post-toolbar-buttons">
               <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="copyListLink('p-weekly')">링크 복사</button>
-              <button class="btn btn-critical-primary post-toolbar-actions" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
+              <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 작성
               </button>
@@ -597,7 +609,7 @@
             </div>
             <div class="post-toolbar-buttons">
               <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="copyListLink('p-minutes')">링크 복사</button>
-              <button class="btn btn-critical-primary post-toolbar-actions" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
+              <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 작성
               </button>

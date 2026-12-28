@@ -178,6 +178,16 @@ body.sidebar-collapsed .sidebar-toggle .toggle-icon-close { display: none; }
 .header-group select { height: 34px; min-width: 150px; }
 .header-sep { width: 1px; height: 20px; background: var(--border-card); flex-shrink: 0; }
 
+.admin-auth-group { gap: 10px; }
+.admin-auth-group .btn { height: 34px; }
+.admin-status-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; font-size: 13px; font-weight: 700;
+  color: var(--primary-blue); background: var(--primary-light); border-radius: 6px;
+}
+.admin-status-chip svg { width: 16px; height: 16px; flex-shrink: 0; }
+.admin-status-chip[hidden] { display: none; }
+
 .proj-switch-btn {
   width: 32px;
   height: 32px;
@@ -390,6 +400,8 @@ body.sidebar-collapsed .nav-count { display: none !important; }
 .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 .icon-excel { stroke: #16a34a; }   /* 가이드 5.4 — 모든 엑셀 다운로드 버튼 공통 아이콘(포인트 그린, 하향 화살표 대신 문서+X) */
 .btn[hidden] { display: none; }
+/* 관리자 로그인(우측 상단) 전에는 관리자 전용 메뉴·버튼을 화면에서 완전히 숨긴다 */
+body:not(.is-admin-authed) .admin-only { display: none !important; }
 .btn:hover { text-decoration: none; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
