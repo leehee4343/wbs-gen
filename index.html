@@ -424,12 +424,18 @@
               <span class="req-count-summary" id="reqCountSummary"></span>
             </div>
             <div class="req-action-row">
-              <div class="req-excel-actions">
-                <button class="btn btn-secondary" type="button" onclick="copyListLink('p-req')">링크 복사</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')">양식 다운로드</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')">전체 다운로드</button>
-                <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')">검색 결과 다운로드</button>
+              <div class="req-action-row-left">
+                <div class="req-view-tabs" role="tablist" aria-label="요구사항 보기 방식">
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab active" data-view="card" onclick="setReqViewMode('card')" role="tab" aria-selected="true">카드 보기</button>
+                  <button type="button" class="btn btn-secondary btn-row req-view-tab" data-view="table" onclick="setReqViewMode('table')" role="tab" aria-selected="false">표 보기(엑셀 양식)</button>
+                </div>
+                <div class="req-excel-actions">
+                  <button class="btn btn-secondary" type="button" onclick="copyListLink('p-req')">링크 복사</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')">양식 다운로드</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')">전체 다운로드</button>
+                  <button class="btn btn-secondary" type="button" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')">검색 결과 다운로드</button>
+                </div>
               </div>
               <button class="btn btn-critical-primary" type="button" onclick="requireAuthThen(onClickReqAdd, '요구사항 추가는 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -455,6 +461,7 @@
             </button>
             <div class="req-detail" id="reqDetail"></div>
           </div>
+          <div class="req-table-wrap" id="reqTableWrap" hidden></div>
         </div>
       </section>
 

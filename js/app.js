@@ -1831,6 +1831,7 @@
     let _reqMode = 'view';         // view | edit | add
     let _reqOpenCats = new Set();  // 펼쳐진 분류(검색·분류 선택 중에는 무시하고 전체 펼침)
     let _reqPendingUpload = null;  // 업로드 검증을 통과해 교체 확인을 기다리는 행 배열
+    let _reqViewMode = 'card';     // card | table(엑셀 양식 그대로 — 전체 9열 표, FN 요청(2026-12-28))
 
     function reqRowFromDb(row) {
       return {
@@ -1896,7 +1897,7 @@
       if (!treeEl) return; // 페이지가 아직 렌더링되지 않은 시점(초기 로드 순서) 방지
       if (!_currentProject) {
         _reqAll = []; _reqRevision = null; _reqLoadedProjectId = null; _reqSelectedId = null; _reqMode = 'view';
-        renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+        renderReqCategoryOptions(); renderReqListView(); renderReqDetail(); updateReqNavCount();
         return;
       }
       const projectId = _currentProject.id;
@@ -1910,8 +1911,25 @@
       await reqLoadForProject(projectId);
       if (!_currentProject || _currentProject.id !== projectId) return; // 전환됨(DF-034 패턴 방지)
       _reqLoadedProjectId = projectId;
-      renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
+      renderReqCategoryOptions(); renderReqListView(); renderReqDetail(); updateReqNavCount();
       if (isProjectChange) await applyLinkItemParam('p-req', id => reqFindById(id), selectReqItem);
+    }
+
+    function setReqViewMode(mode) {
+      _reqViewMode = mode;
+      document.querySelectorAll('.req-view-tab').forEach(b => {
+        const on = b.dataset.view === mode;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      const layout = document.getElementById('reqLayout');
+      const tableWrap = document.getElementById('reqTableWrap');
+      if (layout) layout.hidden = mode === 'table';
+      if (tableWrap) tableWrap.hidden = mode !== 'table';
+      renderReqListView();
+    }
+    function renderReqListView() {
+      if (_reqViewMode === 'table') renderReqTable(); else renderReqTree();
     }
 
     function updateReqNavCount() {
@@ -1987,13 +2005,45 @@
       const layout = document.getElementById('reqLayout');
       layout.classList.toggle('tree-hidden');
     }
-    function onReqCategoryChange(value) { _reqCategoryFilter = value; renderReqTree(); }
-    function onReqSearchInput(value) { _reqKeyword = value; renderReqTree(); }
+    function onReqCategoryChange(value) { _reqCategoryFilter = value; renderReqListView(); }
+    function onReqSearchInput(value) { _reqKeyword = value; renderReqListView(); }
     function resetReqFilter() {
       _reqCategoryFilter = ''; _reqKeyword = '';
       const catSel = document.getElementById('reqFilterCategory'); if (catSel) catSel.value = '';
       const kwInput = document.getElementById('reqSearchKeyword'); if (kwInput) kwInput.value = '';
-      renderReqTree();
+      renderReqListView();
+    }
+
+    // 표 보기 — 엑셀 업로드 양식과 같은 9열을 그대로 보여준다(No는 현재 필터링된 목록 안에서 다시 매김, 다운로드와 동일한 규칙)
+    function renderReqTable() {
+      const wrap = document.getElementById('reqTableWrap');
+      if (!wrap) return;
+      renderReqCountSummary();
+      if (!_currentProject) { wrap.innerHTML = '<div class="req-tree-empty">프로젝트를 먼저 선택해 주세요.</div>'; return; }
+      if (!_reqAll.length) {
+        wrap.innerHTML = '<div class="req-tree-empty">등록된 요구사항이 없습니다.<br>관리자 확인 후 엑셀로 업로드해 주세요.</div>';
+        return;
+      }
+      const list = reqFilteredList();
+      if (!list.length) { wrap.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
+      const kw = _reqKeyword.trim();
+      const cols = [
+        ['No', null], ['고유번호', 'code'], ['요구사항 분류', 'category'], ['요구사항 명칭', 'title'],
+        ['요구사항 정의', 'definition'], ['세부내용', 'details'], ['수행방안(개발방안)', 'approach'],
+        ['변경내역', 'change_note'], ['변경근거(회의록 등)', 'change_basis']
+      ];
+      wrap.innerHTML = `
+        <div class="req-table-scroll">
+          <table class="req-table">
+            <colgroup>${REQ_COL_WIDTHS.map(w => `<col style="width:${Math.round(w * 7)}px">`).join('')}</colgroup>
+            <thead><tr>${cols.map(([label]) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${list.map((r, i) => `<tr>${cols.map(([, key]) =>
+                key ? `<td class="${r[key] ? '' : 'empty'}">${r[key] ? reqHighlight(r[key], kw) : '-'}</td>` : `<td class="req-table-no">${i + 1}</td>`
+              ).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
     }
 
     function selectReqItem(id) {
