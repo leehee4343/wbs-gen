@@ -1327,7 +1327,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .req-count-summary { font-size: 13px; color: var(--text-muted); margin-left: auto; }
 
 /* 디자인 가이드 5.7 업무 탐색 탭(.detail-tabs-bar > .detail-tab-group > .detail-tab-btn) — "보기 전환" 표준 패턴, 2026-12-28 최초 도입 */
-.detail-tabs-bar { background: #ffffff; border-bottom: 1px solid var(--border-divider); margin-bottom: 16px; }
+.detail-tabs-bar { background: #ffffff; border-bottom: 1px solid var(--border-divider); margin-bottom: 16px; padding: 0 var(--content-card-padding); }
 .detail-tab-group { display: flex; gap: 24px; }
 .detail-tab-btn {
   display: inline-flex; align-items: center; justify-content: center;
