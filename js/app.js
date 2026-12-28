@@ -899,13 +899,6 @@
         history.replaceState(null, '', url.toString());
       } catch (e) {}
     }
-    function buildShareLink(pageId, itemId) {
-      const url = new URL(location.origin + location.pathname);
-      if (_currentProject) url.searchParams.set('project', _currentProject.id);
-      if (itemId != null) url.searchParams.set('item', itemId);
-      url.hash = PAGE_ROUTES[pageId] || '';
-      return url.toString();
-    }
     // 항목이 있는 메뉴(요구사항 명세서·주간보고서·회의록)가 프로젝트 전환 후 공통으로 호출 — 링크의 item을 내부ID로 찾아 열고, 없으면 대체하지 않고 안내만 한다(03 설계서 6장, DF-035)
     // findFn은 동기(요구사항: 메모리 탐색)·비동기(게시판: 서버 조회) 모두 받는다. 안내 문구는 02 설계서 L절 그대로(기능별로 다르게 쓰지 않음)
     async function applyLinkItemParam(pageId, findFn, selectFn) {
@@ -916,15 +909,6 @@
       const found = await findFn(itemId);
       if (found) selectFn(found.id ?? itemId);
       else showToast('해당 자료를 찾을 수 없습니다.', 'err');
-    }
-
-    // 목록 화면의 [링크 복사] — 항목 없이 프로젝트의 해당 메뉴 목록만 여는 공유 주소(03 설계서 6장 "목록 예시", DF-036)
-    async function copyListLink(pageId) {
-      if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
-      const url = buildShareLink(pageId, null);
-      updateShareLinkParams(_currentProject.id, null);
-      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
-      catch (e) { copyFallbackDialog(url, '목록 링크'); }
     }
 
     /* 타이틀 옆 인쇄·PDF 저장 원형 버튼 — 화면마다 HTML로 만들지 않고 한 곳에서 주입(가이드 4.3, ? 매뉴얼은 사용자 결정으로 제외, UI-08) */
@@ -2005,8 +1989,8 @@
     function updateReqToolbarVisibility() {
       const empty = !_reqAll.length;
       ['reqFilterRow', 'reqTableFilterRow', 'reqTreeTools',
-        'reqBtnCopyLink', 'reqBtnDownloadAll', 'reqBtnDownloadSearch', 'reqBtnDeleteAll', 'reqBtnAdd',
-        'reqTableBtnCopyLink', 'reqTableBtnDownloadAll', 'reqTableBtnDownloadSearch'
+        'reqBtnDownloadAll', 'reqBtnDownloadSearch', 'reqBtnDeleteAll', 'reqBtnAdd',
+        'reqTableBtnDownloadAll', 'reqTableBtnDownloadSearch'
       ].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.hidden = empty;
@@ -2201,7 +2185,6 @@
             <h2 class="req-detail-title">${reqHighlight(row.title, kw)}</h2>
           </div>
           <div class="req-detail-actions">
-            <button class="btn btn-secondary btn-row" type="button" onclick="copyReqLink(${row.id})">링크 복사</button>
             <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startReqEdit(${row.id}); }, '요구사항 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
             <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickReqDelete(${row.id}); }, '요구사항 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
@@ -2371,15 +2354,6 @@
       if (_reqSelectedId === id) { _reqSelectedId = null; _reqMode = 'view'; }
       showToast('요구사항을 삭제했습니다.', 'ok');
       renderReqCategoryOptions(); renderReqTree(); renderReqDetail(); updateReqNavCount();
-    }
-
-    async function copyReqLink(id) {
-      const row = reqFindById(id);
-      if (!row) return;
-      const url = buildShareLink('p-req', id);
-      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
-      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
-      catch (e) { copyFallbackDialog(url, '요구사항 링크'); }
     }
 
     /* ----- 엑셀 업로드(검증 → 전체 교체) ----- */
@@ -2893,7 +2867,6 @@
           </div>
           <div class="post-detail-actions">
             <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
-            <button class="btn btn-secondary btn-row" type="button" onclick="copyPostLink('${type}', ${row.id})">링크 복사</button>
             <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
             <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
             <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
@@ -3188,13 +3161,6 @@
       }
       showToast(`${POST_BOARD_LABEL[type]}을(를) 삭제했습니다.`, 'ok');
       backToPostList(type);
-    }
-
-    async function copyPostLink(type, id) {
-      const url = buildShareLink('p-' + type, id);
-      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
-      try { await navigator.clipboard.writeText(url); showToast('링크를 복사했습니다.', 'ok'); }
-      catch (e) { copyFallbackDialog(url, POST_BOARD_LABEL[type] + ' 링크'); }
     }
 
     /* ===================== 토스트 ===================== */

@@ -431,7 +431,6 @@
             </div>
             <div class="req-action-row">
               <div class="req-excel-actions">
-                <button class="btn btn-secondary" type="button" id="reqBtnCopyLink" onclick="copyListLink('p-req')">링크 복사</button>
                 <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
                 <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
                 <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
@@ -493,7 +492,6 @@
             </div>
             <div class="req-action-row">
               <div class="req-excel-actions">
-                <button class="btn btn-secondary" type="button" id="reqTableBtnCopyLink" onclick="copyListLink('p-req-table')">링크 복사</button>
                 <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
                 <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
                 <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
@@ -570,7 +568,6 @@
               <span class="post-count-summary" id="postWeeklyCountSummary"></span>
             </div>
             <div class="post-toolbar-buttons">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="copyListLink('p-weekly')">링크 복사</button>
               <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 작성
@@ -608,7 +605,6 @@
               <span class="post-count-summary" id="postMinutesCountSummary"></span>
             </div>
             <div class="post-toolbar-buttons">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="copyListLink('p-minutes')">링크 복사</button>
               <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
                 작성
