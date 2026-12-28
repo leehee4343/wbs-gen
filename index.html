@@ -422,11 +422,11 @@
         <div class="card">
           <div class="card-header req-toolbar">
             <div class="filter-row" id="reqFilterRow">
-              <select id="reqFilterCategory" aria-label="요구사항 분류" onchange="onReqCategoryChange(this.value)">
+              <select id="reqFilterCategory" aria-label="요구사항 분류">
                 <option value="">전체 분류</option>
               </select>
-              <input type="text" id="reqSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" oninput="onReqSearchInput(this.value)">
-              <button class="btn btn-secondary" type="button" onclick="resetReqFilter()">초기화</button>
+              <input type="text" id="reqSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqSearchClick();}">
+              <button class="btn btn-secondary" type="button" onclick="onReqSearchClick()">검색</button>
               <span class="req-count-summary" id="reqCountSummary"></span>
             </div>
             <div class="req-action-row">
@@ -483,11 +483,11 @@
         <div class="card">
           <div class="card-header req-toolbar">
             <div class="filter-row" id="reqTableFilterRow">
-              <select id="reqTableFilterCategory" aria-label="요구사항 분류" onchange="onReqTableCategoryChange(this.value)">
+              <select id="reqTableFilterCategory" aria-label="요구사항 분류">
                 <option value="">전체 분류</option>
               </select>
-              <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" oninput="onReqTableSearchInput(this.value)">
-              <button class="btn btn-secondary" type="button" onclick="resetReqTableFilter()">초기화</button>
+              <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqTableSearchClick();}">
+              <button class="btn btn-secondary" type="button" onclick="onReqTableSearchClick()">검색</button>
               <span class="req-count-summary" id="reqTableCountSummary"></span>
             </div>
             <div class="req-action-row">
@@ -563,8 +563,8 @@
         <div class="card post-list-view" id="postWeeklyListView">
           <div class="card-header post-toolbar">
             <div class="filter-row">
-              <input type="text" id="postWeeklySearchKeyword" placeholder="제목·내용 검색" aria-label="주간보고서 검색" oninput="onPostSearchInput('weekly', this.value)">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="resetPostFilter('weekly')">초기화</button>
+              <input type="text" id="postWeeklySearchKeyword" placeholder="제목·내용 검색" aria-label="주간보고서 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('weekly');}">
+              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="onPostSearchClick('weekly')">검색</button>
               <span class="post-count-summary" id="postWeeklyCountSummary"></span>
             </div>
             <div class="post-toolbar-buttons">
@@ -600,8 +600,8 @@
         <div class="card post-list-view" id="postMinutesListView">
           <div class="card-header post-toolbar">
             <div class="filter-row">
-              <input type="text" id="postMinutesSearchKeyword" placeholder="제목·내용 검색" aria-label="회의록 검색" oninput="onPostSearchInput('minutes', this.value)">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="resetPostFilter('minutes')">초기화</button>
+              <input type="text" id="postMinutesSearchKeyword" placeholder="제목·내용 검색" aria-label="회의록 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('minutes');}">
+              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="onPostSearchClick('minutes')">검색</button>
               <span class="post-count-summary" id="postMinutesCountSummary"></span>
             </div>
             <div class="post-toolbar-buttons">
@@ -740,10 +740,10 @@
         <div class="card">
           <div class="hist-toolbar">
             <label class="hist-toolbar-label" for="histSearchName">기준일</label>
-            <select id="histSearchName" onchange="resetListPage('history'); renderHistoryPage()">
+            <select id="histSearchName">
               <option value="">전체</option>
             </select>
-            <button class="btn btn-secondary" type="button" onclick="resetHistSearch()">초기화</button>
+            <button class="btn btn-secondary" type="button" onclick="onHistSearchClick()">검색</button>
             <span class="hist-count-chip" id="historyCountLabel">총 0건</span>
           </div>
 

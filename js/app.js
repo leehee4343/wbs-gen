@@ -2050,12 +2050,19 @@
       const layout = document.getElementById('reqLayout');
       layout.classList.toggle('tree-hidden');
     }
-    function onReqCategoryChange(value) { _reqCategoryFilter = value; syncReqFilterInputs(); renderReqTree(); }
-    function onReqSearchInput(value) { _reqKeyword = value; syncReqFilterInputs(); renderReqTree(); }
-    function resetReqFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTree(); }
-    function onReqTableCategoryChange(value) { _reqCategoryFilter = value; syncReqFilterInputs(); renderReqTable(); }
-    function onReqTableSearchInput(value) { _reqKeyword = value; syncReqFilterInputs(); renderReqTable(); }
-    function resetReqTableFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTable(); }
+    // 분류 선택·검색어 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(2026-12-28 사용자 결정 — 초기화 버튼 제거)
+    function onReqSearchClick() {
+      _reqCategoryFilter = document.getElementById('reqFilterCategory').value;
+      _reqKeyword = document.getElementById('reqSearchKeyword').value;
+      syncReqFilterInputs();
+      renderReqTree();
+    }
+    function onReqTableSearchClick() {
+      _reqCategoryFilter = document.getElementById('reqTableFilterCategory').value;
+      _reqKeyword = document.getElementById('reqTableSearchKeyword').value;
+      syncReqFilterInputs();
+      renderReqTable();
+    }
 
     // 표 보기 — 엑셀 업로드 양식과 같은 9열을 그대로 보여준다(No는 현재 필터링된 목록 안에서 다시 매김, 다운로드와 동일한 규칙)
     // 사용자가 드래그로 넓힌/좁힌 열 너비(px, 열 index 기준) — 화면을 새로고침하면 초기화됨. 열을 좁혀도 말줄임표로 바꾸지 않고 줄바꿈으로 전체 내용을 보여줌(2026-12-28 사용자 결정)
@@ -2761,14 +2768,8 @@
         </tr>`).join('');
     }
 
-    let _postSearchTimer = null;
-    function onPostSearchInput(type) {
-      clearTimeout(_postSearchTimer);
-      _postSearchTimer = setTimeout(() => { resetListPage('post-' + type); renderPostPage(type); }, 250);
-    }
-    function resetPostFilter(type) {
-      clearTimeout(_postSearchTimer);
-      const kw = postEl(type, 'SearchKeyword'); if (kw) kw.value = '';
+    // 검색어 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(2026-12-28 사용자 결정 — 초기화 버튼 제거)
+    function onPostSearchClick(type) {
       resetListPage('post-' + type);
       renderPostPage(type);
     }
@@ -3395,8 +3396,8 @@
       }
     }
 
-    function resetHistSearch() {
-      document.getElementById('histSearchName').value = '';
+    // 기준일 선택은 즉시 반영하지 않고 '검색' 버튼을 눌렀을 때만 적용(2026-12-28 사용자 결정 — 초기화 버튼 제거)
+    function onHistSearchClick() {
       resetListPage('history');
       renderHistoryPage();
     }
