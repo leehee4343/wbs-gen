@@ -387,6 +387,7 @@ body.sidebar-collapsed .nav-count { display: none !important; }
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
 }
 .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.icon-excel { stroke: #16a34a; }   /* 가이드 5.4 — 모든 엑셀 다운로드 버튼 공통 아이콘(포인트 그린, 하향 화살표 대신 문서+X) */
 .btn:hover { text-decoration: none; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
