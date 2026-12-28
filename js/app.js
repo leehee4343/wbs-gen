@@ -2058,9 +2058,8 @@
     function resetReqTableFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTable(); }
 
     // 표 보기 — 엑셀 업로드 양식과 같은 9열을 그대로 보여준다(No는 현재 필터링된 목록 안에서 다시 매김, 다운로드와 동일한 규칙)
-    // 사용자가 드래그로 넓힌/좁힌 열 너비(px, 열 index 기준)와 말줄임표로 전환된 열 — 화면을 새로고침하면 초기화됨
+    // 사용자가 드래그로 넓힌/좁힌 열 너비(px, 열 index 기준) — 화면을 새로고침하면 초기화됨. 열을 좁혀도 말줄임표로 바꾸지 않고 줄바꿈으로 전체 내용을 보여줌(2026-12-28 사용자 결정)
     let _reqGridColWidths = {};
-    let _reqGridTruncateCols = new Set();
 
     function renderReqTable() {
       const wrap = document.getElementById('reqTableWrap');
@@ -2090,13 +2089,10 @@
               `<th class="align-${align}">${esc(label)}<span class="data-grid-resize-handle" aria-hidden="true"></span></th>`
             ).join('')}</tr></thead>
             <tbody>
-              ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap, align], ci) => {
-                const truncate = _reqGridTruncateCols.has(ci);
-                const value = key ? (r[key] || '') : String(i + 1);
-                const cls = `align-${align}${nowrap ? ' nowrap' : ''}${truncate ? ' truncate-cell' : ''}${key && !r[key] ? ' empty' : ''}`;
-                const titleAttr = truncate && value ? ` title="${esc(value)}"` : '';
+              ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap, align]) => {
+                const cls = `align-${align}${nowrap ? ' nowrap' : ''}${key && !r[key] ? ' empty' : ''}`;
                 const html = key ? (r[key] ? reqHighlight(r[key], kw) : '-') : String(i + 1);
-                return `<td class="${cls}"${titleAttr}>${html}</td>`;
+                return `<td class="${cls}">${html}</td>`;
               }).join('')}</tr>`).join('')}
             </tbody>
           </table>
@@ -2146,10 +2142,6 @@
         document.body.style.cursor = prevCursor;
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup', onUp);
-        if (!_reqGridTruncateCols.has(colIndex)) {
-          _reqGridTruncateCols.add(colIndex);
-          renderReqTable(); // 좁힌/넓힌 열에 말줄임표·title 툴팁을 반영하기 위해 다시 그림(너비 상태는 유지됨)
-        }
       }
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup', onUp);
