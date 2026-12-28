@@ -2029,6 +2029,10 @@
     function resetReqTableFilter() { _reqCategoryFilter = ''; _reqKeyword = ''; syncReqFilterInputs(); renderReqTable(); }
 
     // 표 보기 — 엑셀 업로드 양식과 같은 9열을 그대로 보여준다(No는 현재 필터링된 목록 안에서 다시 매김, 다운로드와 동일한 규칙)
+    // 사용자가 드래그로 넓힌/좁힌 열 너비(px, 열 index 기준)와 말줄임표로 전환된 열 — 화면을 새로고침하면 초기화됨
+    let _reqGridColWidths = {};
+    let _reqGridTruncateCols = new Set();
+
     function renderReqTable() {
       const wrap = document.getElementById('reqTableWrap');
       if (!wrap) return;
@@ -2042,22 +2046,83 @@
       if (!list.length) { wrap.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
       const kw = _reqKeyword.trim();
       // No·고유번호는 짧은 코드값이라 줄바꿈 없이(nowrap), 나머지는 내용에 맞춰 자연스럽게 줄바꿈(디자인 가이드 5.3.3 "자연 너비")
+      // 정렬은 buildReqWorkbook()의 엑셀 서식과 동일 기준(No·고유번호 가운데, 나머지 왼쪽) — "표는 전 칸 가운데 정렬" 기본 규칙의 예외(2026-12-28 사용자 결정)
       const cols = [
-        ['No', null, true], ['고유번호', 'code', true], ['요구사항 분류', 'category', false], ['요구사항 명칭', 'title', false],
-        ['요구사항 정의', 'definition', false], ['세부내용', 'details', false], ['수행방안(개발방안)', 'approach', false],
-        ['변경내역', 'change_note', false], ['변경근거(회의록 등)', 'change_basis', false]
+        ['No', null, true, 'center'], ['고유번호', 'code', true, 'center'], ['요구사항 분류', 'category', false, 'left'],
+        ['요구사항 명칭', 'title', false, 'left'], ['요구사항 정의', 'definition', false, 'left'], ['세부내용', 'details', false, 'left'],
+        ['수행방안(개발방안)', 'approach', false, 'left'], ['변경내역', 'change_note', false, 'left'], ['변경근거(회의록 등)', 'change_basis', false, 'left']
       ];
       wrap.innerHTML = `
         <div class="data-grid-scroll">
           <table class="data-grid-table">
-            <thead><tr>${cols.map(([label]) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
+            <colgroup>${cols.map(() => '<col>').join('')}</colgroup>
+            <thead><tr>${cols.map(([label, , , align], i) =>
+              `<th class="align-${align}">${esc(label)}<span class="data-grid-resize-handle" aria-hidden="true"></span></th>`
+            ).join('')}</tr></thead>
             <tbody>
-              ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap]) =>
-                key ? `<td class="${nowrap ? 'nowrap ' : ''}${r[key] ? '' : 'empty'}">${r[key] ? reqHighlight(r[key], kw) : '-'}</td>` : `<td class="nowrap">${i + 1}</td>`
-              ).join('')}</tr>`).join('')}
+              ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap, align], ci) => {
+                const truncate = _reqGridTruncateCols.has(ci);
+                const value = key ? (r[key] || '') : String(i + 1);
+                const cls = `align-${align}${nowrap ? ' nowrap' : ''}${truncate ? ' truncate-cell' : ''}${key && !r[key] ? ' empty' : ''}`;
+                const titleAttr = truncate && value ? ` title="${esc(value)}"` : '';
+                const html = key ? (r[key] ? reqHighlight(r[key], kw) : '-') : String(i + 1);
+                return `<td class="${cls}"${titleAttr}>${html}</td>`;
+              }).join('')}</tr>`).join('')}
             </tbody>
           </table>
         </div>`;
+      applyReqGridColWidths(wrap.querySelector('table'));
+      setupReqGridResize(wrap.querySelector('table'));
+    }
+
+    function applyReqGridColWidths(table) {
+      if (!table || !Object.keys(_reqGridColWidths).length) return;
+      table.style.tableLayout = 'fixed';
+      table.querySelectorAll('colgroup col').forEach((col, i) => {
+        if (_reqGridColWidths[i] != null) col.style.width = _reqGridColWidths[i] + 'px';
+      });
+    }
+
+    function setupReqGridResize(table) {
+      if (!table) return;
+      table.querySelectorAll('thead th').forEach((th, i) => {
+        const handle = th.querySelector('.data-grid-resize-handle');
+        if (handle) handle.addEventListener('mousedown', e => startReqGridResize(e, table, i));
+      });
+    }
+
+    // 열 하나를 드래그로 넓히거나 좁힌다(디자인 가이드 5.3.3, 최소 80px). 처음 조절하는 순간 전체 열 너비를 고정값으로 동결해 다른 열이 같이 움직이지 않게 한다
+    function startReqGridResize(e, table, colIndex) {
+      e.preventDefault();
+      e.stopPropagation();
+      const startX = e.clientX;
+      if (!Object.keys(_reqGridColWidths).length) {
+        table.querySelectorAll('thead th').forEach((th, i) => { _reqGridColWidths[i] = Math.round(th.getBoundingClientRect().width); });
+        applyReqGridColWidths(table);
+      }
+      const col = table.querySelectorAll('colgroup col')[colIndex];
+      const startWidth = _reqGridColWidths[colIndex];
+      const handle = e.currentTarget;
+      handle.classList.add('resizing');
+      const prevCursor = document.body.style.cursor;
+      document.body.style.cursor = 'col-resize';
+      function onMove(ev) {
+        const newWidth = Math.max(80, Math.round(startWidth + (ev.clientX - startX)));
+        _reqGridColWidths[colIndex] = newWidth;
+        col.style.width = newWidth + 'px';
+      }
+      function onUp() {
+        handle.classList.remove('resizing');
+        document.body.style.cursor = prevCursor;
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        if (!_reqGridTruncateCols.has(colIndex)) {
+          _reqGridTruncateCols.add(colIndex);
+          renderReqTable(); // 좁힌/넓힌 열에 말줄임표·title 툴팁을 반영하기 위해 다시 그림(너비 상태는 유지됨)
+        }
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
     }
 
     function selectReqItem(id) {

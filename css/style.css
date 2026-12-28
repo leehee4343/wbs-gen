@@ -1375,7 +1375,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .req-field input.form-control[readonly] { background: var(--bg-subtle); color: var(--text-muted); }
 .req-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
 
-/* 디자인 가이드 5.3·5.3.2 데이터 그리드(.data-grid) — 헤더 고정 + 가로 스크롤만 적용(열 순서 변경·리사이즈·방향키 스크롤은 범위 제외, 2026-12-28 사용자 결정) */
+/* 디자인 가이드 5.3·5.3.2 데이터 그리드(.data-grid) — 헤더 고정 + 가로 스크롤 + 열 너비 조절(5.3.3), 2026-12-28 */
 .data-grid { border: 1px solid var(--border-divider); border-radius: 8px; overflow: hidden; }
 .data-grid-scroll { overflow: auto; max-height: 640px; }
 .data-grid-table { width: 100%; min-width: 2012px; border-collapse: collapse; font-size: 13px; font-weight: 400; color: var(--text-main); }
@@ -1383,18 +1383,27 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   height: 40px; box-sizing: border-box; padding: 11px 10px;
   text-align: center; vertical-align: middle; font-weight: 400; white-space: nowrap;
   background: var(--bg-subtle); border-bottom: 1px solid var(--border-divider);
-  position: sticky; top: 0; z-index: 1;
+  position: sticky; top: 0; z-index: 1; user-select: none;
 }
+/* 셀 정렬은 엑셀 양식(buildReqWorkbook) 기준을 그대로 따름 — No·고유번호만 가운데, 나머지는 왼쪽(2026-12-28 사용자 결정, 요구사항 명세서 그리드 한정 — "표는 전 칸 가운데 정렬" 기본 규칙의 예외) */
 .data-grid-table td {
   min-height: 44px; box-sizing: border-box; padding: 12px 14px;
-  text-align: center; vertical-align: top;
+  text-align: left; vertical-align: top;
   border-bottom: 1px solid var(--border-light);
   white-space: pre-wrap; word-break: break-word;
 }
+.data-grid-table th.align-center, .data-grid-table td.align-center { text-align: center; }
 .data-grid-table td.nowrap { white-space: nowrap; }
 .data-grid-table tbody tr:hover td { background: var(--bg-subtle); }
 .data-grid-table td.empty { color: var(--text-placeholder); }
 .data-grid-table mark { background: #fef08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* 열 너비 조절 핸들 — 헤더 우측 모서리를 드래그(최소 80px). 좁힌 열만 말줄임표+title 툴팁으로 전환 */
+/* 핸들은 자기 th 영역 안쪽에만 둔다 — th마다 position:sticky가 각자 쌓임 맥락을 만들어, 오른쪽 경계를 넘어가면 다음 th(동위 형제, DOM상 나중)가 그 위를 덮어버린다 */
+.data-grid-resize-handle { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; user-select: none; touch-action: none; z-index: 2; }
+.data-grid-resize-handle::after { content: ''; position: absolute; top: 8px; bottom: 8px; right: 2px; width: 2px; background: transparent; }
+.data-grid-resize-handle:hover::after, .data-grid-resize-handle.resizing::after { background: var(--primary-blue); }
+.data-grid-table td.truncate-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ===================== 4.5 게시판 — 주간보고서·회의록(4단계) ===================== */
 .post-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
