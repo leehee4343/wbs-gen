@@ -1974,10 +1974,25 @@
       });
     }
 
+    // 요구사항이 하나도 없으면 분류·검색 필터와 조회·삭제·추가 기능은 숨기고 엑셀 업로드 안내만 남긴다
+    function updateReqToolbarVisibility() {
+      const empty = !_reqAll.length;
+      ['reqFilterRow', 'reqTableFilterRow', 'reqTreeTools',
+        'reqBtnCopyLink', 'reqBtnDownloadAll', 'reqBtnDownloadSearch', 'reqBtnDeleteAll', 'reqBtnAdd',
+        'reqTableBtnCopyLink', 'reqTableBtnDownloadAll', 'reqTableBtnDownloadSearch'
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = empty;
+      });
+      const layout = document.getElementById('reqLayout');
+      if (layout) layout.classList.toggle('is-empty', empty);
+    }
+
     function renderReqTree() {
       const treeEl = document.getElementById('reqTree');
       if (!treeEl) return;
       renderReqCountSummary();
+      updateReqToolbarVisibility();
       if (!_currentProject) { treeEl.innerHTML = '<div class="req-tree-empty">프로젝트를 먼저 선택해 주세요.</div>'; return; }
       if (!_reqAll.length) {
         treeEl.innerHTML = '<div class="req-tree-empty">등록된 요구사항이 없습니다.<br>관리자 확인 후 엑셀로 업로드해 주세요.</div>';
@@ -2037,6 +2052,7 @@
       const wrap = document.getElementById('reqTableWrap');
       if (!wrap) return;
       renderReqCountSummary();
+      updateReqToolbarVisibility();
       if (!_currentProject) { wrap.innerHTML = '<div class="req-tree-empty">프로젝트를 먼저 선택해 주세요.</div>'; return; }
       if (!_reqAll.length) {
         wrap.innerHTML = '<div class="req-tree-empty">등록된 요구사항이 없습니다.<br>관리자 확인 후 엑셀로 업로드해 주세요.</div>';

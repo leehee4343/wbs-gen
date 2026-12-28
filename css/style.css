@@ -389,6 +389,7 @@ body.sidebar-collapsed .nav-count { display: none !important; }
 }
 .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 .icon-excel { stroke: #16a34a; }   /* 가이드 5.4 — 모든 엑셀 다운로드 버튼 공통 아이콘(포인트 그린, 하향 화살표 대신 문서+X) */
+.btn[hidden] { display: none; }
 .btn:hover { text-decoration: none; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
@@ -910,6 +911,7 @@ a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line)
 
 /* ===================== WBS 전체 일정 (필터 · 트리) ===================== */
 .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filter-row[hidden] { display: none; }
 .filter-row select { min-width: 160px; }
 .filter-row input { flex: 1; min-width: 220px; max-width: 360px; }
 .member-filter-row { margin-bottom: 16px; }
@@ -1343,8 +1345,13 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 
 .req-layout { display: flex; align-items: flex-start; gap: 0; border: 1px solid var(--border-divider); border-radius: var(--radius-lg); overflow: hidden; min-height: 460px; }
 .req-tree-panel { width: 30%; min-width: 220px; max-width: 360px; border-right: 1px solid var(--border-divider); background: var(--bg-subtle); display: flex; flex-direction: column; max-height: 640px; }
+/* 등록된 요구사항이 없으면 좌(목록)·우(상세) 두 영역이 같은 안내문을 중복으로 보여주던 것을 하나로 합친다 */
+.req-layout.is-empty .req-detail,
+.req-layout.is-empty .req-tree-restore { display: none; }
+.req-layout.is-empty .req-tree-panel { width: 100%; max-width: none; border-right: 0; max-height: none; }
 .req-layout.tree-hidden .req-tree-panel { display: none; }
 .req-tree-tools { display: flex; align-items: center; gap: 6px; padding: 10px 10px; border-bottom: 1px solid var(--border-divider); }
+.req-tree-tools[hidden] { display: none; }
 .req-tree-tools .btn-page-tool { margin-left: auto; }
 .req-tree { flex: 1; overflow-y: auto; padding: 6px; }
 .req-tree-restore { display: none; align-items: center; gap: 6px; align-self: stretch; width: 34px; border: none; border-right: 1px solid var(--border-divider); background: var(--bg-subtle); color: var(--text-muted); cursor: pointer; writing-mode: vertical-rl; padding: 10px 0; font-size: 12px; }
