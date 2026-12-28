@@ -950,7 +950,7 @@
     function navigateTo(pageId) {
       document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
-      const navPageId = pageId === 'p-req-table' ? 'p-req' : pageId;  // 표 보기는 사이드바 하위 탭이라 "요구사항 명세서" 메뉴를 그대로 활성 표시
+      const navPageId = pageId === 'p-req' ? 'p-req-table' : pageId;  // 사이드바 "요구사항 명세서" 메뉴는 표 보기를 기본으로 가리킴(2026-12-28 사용자 결정) — 카드 보기로 전환해도 메뉴는 그대로 활성 표시
       const nav = document.querySelector(`.nav-item[data-page="${navPageId}"]`);
       if (nav) { nav.classList.add('active'); expandNavSectionFor(nav); }
       const page = document.getElementById(pageId);
