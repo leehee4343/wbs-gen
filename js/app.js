@@ -2041,19 +2041,19 @@
       const list = reqFilteredList();
       if (!list.length) { wrap.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
       const kw = _reqKeyword.trim();
+      // No·고유번호는 짧은 코드값이라 줄바꿈 없이(nowrap), 나머지는 내용에 맞춰 자연스럽게 줄바꿈(디자인 가이드 5.3.3 "자연 너비")
       const cols = [
-        ['No', null], ['고유번호', 'code'], ['요구사항 분류', 'category'], ['요구사항 명칭', 'title'],
-        ['요구사항 정의', 'definition'], ['세부내용', 'details'], ['수행방안(개발방안)', 'approach'],
-        ['변경내역', 'change_note'], ['변경근거(회의록 등)', 'change_basis']
+        ['No', null, true], ['고유번호', 'code', true], ['요구사항 분류', 'category', false], ['요구사항 명칭', 'title', false],
+        ['요구사항 정의', 'definition', false], ['세부내용', 'details', false], ['수행방안(개발방안)', 'approach', false],
+        ['변경내역', 'change_note', false], ['변경근거(회의록 등)', 'change_basis', false]
       ];
       wrap.innerHTML = `
-        <div class="req-table-scroll">
-          <table class="req-table">
-            <colgroup>${REQ_COL_WIDTHS.map(w => `<col style="width:${Math.round(w * 7)}px">`).join('')}</colgroup>
+        <div class="data-grid-scroll">
+          <table class="data-grid-table">
             <thead><tr>${cols.map(([label]) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
             <tbody>
-              ${list.map((r, i) => `<tr>${cols.map(([, key]) =>
-                key ? `<td class="${r[key] ? '' : 'empty'}">${r[key] ? reqHighlight(r[key], kw) : '-'}</td>` : `<td class="req-table-no">${i + 1}</td>`
+              ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap]) =>
+                key ? `<td class="${nowrap ? 'nowrap ' : ''}${r[key] ? '' : 'empty'}">${r[key] ? reqHighlight(r[key], kw) : '-'}</td>` : `<td class="nowrap">${i + 1}</td>`
               ).join('')}</tr>`).join('')}
             </tbody>
           </table>
