@@ -148,7 +148,7 @@
             <span class="nav-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg></span>
           </button>
           <div class="nav-section-body" id="navSectionBody-admin">
-            <div class="nav-item" data-action="project" title="프로젝트 관리">
+            <div class="nav-item" data-page="p-projects" title="프로젝트 관리">
               <span class="nav-bullet" aria-hidden="true"></span>
               <span class="nav-label">프로젝트 관리</span>
             </div>
@@ -624,6 +624,61 @@
         </div>
       </section>
 
+      </section>
+
+      <!-- ================= 프로젝트 관리 ================= -->
+      <section class="page" id="p-projects">
+        <div class="page-header">
+          <h1 class="page-title">프로젝트 관리</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">관리자 전용 서비스</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">프로젝트 관리</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">프로젝트 목록</h2>
+            <div class="card-meta">
+              <button class="btn btn-critical-primary" type="button" onclick="openProjAddForm(null)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                새 프로젝트 추가
+              </button>
+            </div>
+          </div>
+
+          <div class="proj-add-form" id="projAddForm">
+            <h4 id="projAddFormTitle">새 프로젝트 추가</h4>
+            <input type="hidden" id="pfEditId">
+            <div class="proj-form-grid">
+              <div class="pf-group">
+                <label for="pfName">프로젝트명<span class="required">*</span></label>
+                <input type="text" id="pfName" placeholder="예) PMS·SRM 재구축 용역" onkeydown="if(event.key==='Enter')saveProjForm()">
+              </div>
+            </div>
+            <div class="proj-form-actions">
+              <button class="btn btn-critical-primary" type="button" onclick="saveProjForm()">저장</button>
+              <button class="btn btn-secondary" type="button" onclick="closeProjAddForm()">취소</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <span class="filter-row-label">상태</span>
+            <div class="proj-filter-tabs" role="tablist" aria-label="프로젝트 상태 필터">
+              <button type="button" class="btn btn-secondary proj-filter-tab active" data-status="active" onclick="setProjStatusFilter('active')" role="tab" aria-selected="true">활성 프로젝트</button>
+              <button type="button" class="btn btn-secondary proj-filter-tab" data-status="inactive" onclick="setProjStatusFilter('inactive')" role="tab" aria-selected="false">비활성 프로젝트</button>
+              <button type="button" class="btn btn-secondary proj-filter-tab" data-status="all" onclick="setProjStatusFilter('all')" role="tab" aria-selected="false">전체</button>
+            </div>
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="projSearchKeyword" placeholder="프로젝트명 검색" aria-label="프로젝트 검색" oninput="resetListPage('projects'); renderProjectList()">
+          </div>
+
+          <div id="projList" class="proj-list">
+            <div class="proj-empty">프로젝트가 없습니다.</div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================= WBS 업데이트 ================= -->
       <section class="page" id="p-upload">
         <div class="page-header">
@@ -1042,49 +1097,20 @@
     </div>
   </div>
 
-  <!-- ===== 프로젝트 관리 모달 ===== -->
-  <div id="projOverlay" class="modal-backdrop" onclick="if(event.target===this)closeProjModal()" role="dialog" aria-modal="true" aria-labelledby="projTitle" aria-hidden="true">
-    <div class="modal-dialog">
+  <!-- 화면 상단 프로젝트 전환 — 등록된 프로젝트 중 하나를 고르기만 하는 단순 레이어 팝업(추가·수정·활성화 등은 "프로젝트 관리" 메뉴에서, 2026-12-29) -->
+  <div id="projSwitchOverlay" class="modal-backdrop" onclick="if(event.target===this)closeProjSwitchModal()" role="dialog" aria-modal="true" aria-labelledby="projSwitchTitle" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
       <div class="modal-header">
-        <h2 class="modal-title" id="projTitle">프로젝트 관리</h2>
-        <button class="modal-close" type="button" onclick="closeProjModal()" aria-label="닫기">&times;</button>
+        <h2 class="modal-title" id="projSwitchTitle">프로젝트 전환</h2>
+        <button class="modal-close" type="button" onclick="closeProjSwitchModal()" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="proj-toolbar">
-          <span class="form-hint">프로젝트를 선택하면 해당 프로젝트의 분석 결과와 구성원으로 전환됩니다.</span>
-          <button class="btn btn-critical-primary" type="button" onclick="openProjAddForm(null)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-            새 프로젝트 추가
-          </button>
-        </div>
-
-        <div class="proj-add-form" id="projAddForm">
-          <h4 id="projAddFormTitle">새 프로젝트 추가</h4>
-          <input type="hidden" id="pfEditId">
-          <div class="proj-form-grid">
-            <div class="pf-group">
-              <label for="pfName">프로젝트명<span class="required">*</span></label>
-              <input type="text" id="pfName" placeholder="예) PMS·SRM 재구축 용역" onkeydown="if(event.key==='Enter')saveProjForm()">
-            </div>
-          </div>
-          <div class="proj-form-actions">
-            <button class="btn btn-critical-primary" type="button" onclick="saveProjForm()">저장</button>
-            <button class="btn btn-secondary" type="button" onclick="closeProjAddForm()">취소</button>
-          </div>
-        </div>
-
-        <div class="proj-filter-tabs" role="tablist" aria-label="프로젝트 상태 필터">
-          <button type="button" class="btn btn-secondary btn-row proj-filter-tab active" data-status="active" onclick="setProjStatusFilter('active')" role="tab" aria-selected="true">활성 프로젝트</button>
-          <button type="button" class="btn btn-secondary btn-row proj-filter-tab" data-status="inactive" onclick="setProjStatusFilter('inactive')" role="tab" aria-selected="false">비활성 프로젝트</button>
-          <button type="button" class="btn btn-secondary btn-row proj-filter-tab" data-status="all" onclick="setProjStatusFilter('all')" role="tab" aria-selected="false">전체</button>
-        </div>
-
-        <div id="projList" class="proj-list">
-          <div class="proj-empty">프로젝트가 없습니다.</div>
+        <div id="projSwitchList" class="proj-switch-list">
+          <div class="proj-empty">불러오는 중…</div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" type="button" onclick="closeProjModal()">닫기</button>
+        <button class="btn btn-secondary" type="button" onclick="closeProjSwitchModal()">닫기</button>
       </div>
     </div>
   </div>

@@ -741,9 +741,9 @@ select.form-control,
 .auth-password-toggle:hover { background: var(--bg-hover); color: var(--primary-blue); }
 
 /* 프로젝트 관리 */
-.proj-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .proj-filter-tabs { display: flex; gap: 8px; margin: 14px 0 12px; }
-.proj-filter-tab.active { background: var(--primary-blue); color: #fff; border-color: var(--primary-blue); }
+.filter-row .proj-filter-tabs { margin: 0; }
+.proj-filter-tab.active { background: var(--primary-light); color: var(--primary-blue); border-color: var(--primary-line); }
 .proj-card.is-inactive { background: var(--bg-hover); }
 .proj-add-form {
   display: none;
@@ -779,6 +779,18 @@ select.form-control,
 .proj-card-actions .btn-row + .btn-row { margin-left: 0; }
 .proj-empty { padding: 36px 0; text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
 .proj-empty.is-error { color: var(--danger-text); }
+
+/* 화면 상단 프로젝트 전환 팝업 — 등록된 프로젝트를 고르기만 하는 단순 목록(2026-12-29) */
+.proj-switch-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.proj-switch-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 12px 16px; border: 1px solid var(--border-card); border-radius: var(--radius-md);
+  background: #fff; font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.proj-switch-item:hover { border-color: var(--primary-line); box-shadow: var(--shadow-sm); }
+.proj-switch-item.current { border-color: var(--primary-blue); background: var(--primary-light); cursor: default; }
+.proj-switch-name { font-size: 14px; font-weight: 700; color: var(--text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===================== 대시보드: 공정율 요약 ===================== */
 .progress-hero { flex-direction: row; align-items: center; gap: 28px; flex-wrap: wrap; }

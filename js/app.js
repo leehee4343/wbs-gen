@@ -719,7 +719,7 @@
     }
 
     /* ===== 관리자 인증 ===== */
-    const PROTECTED_PAGES = new Set(['p-upload', 'p-members', 'p-mail']);   // 관리자 전용 서비스 메뉴 전체(DF-024). 분석 결과 조회는 공개 조회 기능으로 분리(일정·공정율 분석 하위)
+    const PROTECTED_PAGES = new Set(['p-projects', 'p-upload', 'p-members', 'p-mail', 'p-weekly-form', 'p-minutes-form']);   // 관리자 전용 서비스 메뉴 전체(DF-024) + 게시판 작성·수정 페이지(2026-12-29 목록/상세/등록·수정 페이지 분리). 목록·상세는 기존처럼 공개 조회
     // 새로고침해도 현재 화면을 유지하도록 로그인 상태를 이 탭에만 보관(탭을 닫으면 해제)
     const AUTH_SESSION_KEY = 'wbs_admin_authed';
     let _authed = (() => { try { return sessionStorage.getItem(AUTH_SESSION_KEY) === '1'; } catch (e) { return false; } })();
@@ -744,7 +744,10 @@
       if ((!PROTECTED_PAGES.has(pageId) && !projectLocked) || _authed) { navigateTo(pageId); return; }
       _pendingPage = pageId;
       _authCallback = null;
-      const menuName = { 'p-upload': 'WBS 업데이트', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기' }[pageId];
+      const menuName = {
+        'p-projects': '프로젝트 관리', 'p-upload': 'WBS 업데이트', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기',
+        'p-weekly-form': '주간보고서 작성/수정', 'p-minutes-form': '회의록 작성/수정'
+      }[pageId];
       _openAuthModal(menuName ? `${menuName} 메뉴는 관리자 확인 후 이용할 수 있습니다.` : '비활성 프로젝트의 자료는 관리자 확인 후 볼 수 있습니다.');   // DF-005
     }
 
@@ -860,8 +863,16 @@
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
     const PAGE_ROUTES = {
       'p-dash': 'dashboard', 'p-this': 'this-week', 'p-next': 'next-week', 'p-delay': 'delay',
-      'p-all': 'schedule', 'p-req': 'requirements', 'p-req-table': 'requirements-table', 'p-weekly': 'weekly', 'p-minutes': 'minutes',
-      'p-upload': 'upload', 'p-history': 'history', 'p-members': 'members', 'p-mail': 'mail'
+      'p-all': 'schedule', 'p-req': 'requirements', 'p-req-table': 'requirements-table',
+      'p-weekly': 'weekly', 'p-weekly-view': 'weekly-view', 'p-weekly-form': 'weekly-form',
+      'p-minutes': 'minutes', 'p-minutes-view': 'minutes-view', 'p-minutes-form': 'minutes-form',
+      'p-projects': 'projects', 'p-upload': 'upload', 'p-history': 'history', 'p-members': 'members', 'p-mail': 'mail'
+    };
+    // 게시판(주간보고서·회의록)의 상세·작성/수정 페이지는 사이드바에 별도 메뉴가 없으므로, 목록 메뉴를 활성 표시로 대신한다(2026-12-29)
+    const NAV_ALIAS = {
+      'p-req': 'p-req-table',
+      'p-weekly-view': 'p-weekly', 'p-weekly-form': 'p-weekly',
+      'p-minutes-view': 'p-minutes', 'p-minutes-form': 'p-minutes'
     };
     let _startRoutePending = true;
 
@@ -950,7 +961,7 @@
     function navigateTo(pageId) {
       document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
-      const navPageId = pageId === 'p-req' ? 'p-req-table' : pageId;  // 사이드바 "요구사항 명세서" 메뉴는 표 보기를 기본으로 가리킴(2026-12-28 사용자 결정) — 카드 보기로 전환해도 메뉴는 그대로 활성 표시
+      const navPageId = NAV_ALIAS[pageId] || pageId;  // 사이드바 메뉴가 없는 하위 페이지(표/카드 보기, 게시판 상세·작성)는 상위 메뉴를 그대로 활성 표시
       const nav = document.querySelector(`.nav-item[data-page="${navPageId}"]`);
       if (nav) { nav.classList.add('active'); expandNavSectionFor(nav); }
       const page = document.getElementById(pageId);
@@ -958,18 +969,21 @@
       window.scrollTo(0, 0);
       setRouteHash(pageId);
       if (pageId === 'p-history') renderHistoryPage();
+      if (pageId === 'p-projects') renderProjectsPage();
       if (pageId === 'p-members') { resetMemberFilter(); renderMembersPage(); }
       if (pageId === 'p-mail') renderMailPage();
       if (pageId === 'p-req') renderReqPage();
       if (pageId === 'p-req-table') renderReqTablePage();
       if (pageId === 'p-weekly') renderPostPage('weekly');
+      if (pageId === 'p-weekly-view') renderPostViewPage('weekly');
+      if (pageId === 'p-weekly-form') renderPostFormPage('weekly');
       if (pageId === 'p-minutes') renderPostPage('minutes');
+      if (pageId === 'p-minutes-view') renderPostViewPage('minutes');
+      if (pageId === 'p-minutes-form') renderPostFormPage('minutes');
     }
 
-    // 메뉴 클릭 — 프로젝트 관리는 화면 이동 없이 상단 전환 버튼과 같은 창을 연다
     function activateNavItem(item) {
-      if (item.dataset.action === 'project') requireAuthThen(openProjectModal, '프로젝트 관리 메뉴는 관리자 확인 후 이용할 수 있습니다.');
-      else requireAuth(item.dataset.page);
+      requireAuth(item.dataset.page);
     }
 
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -4143,8 +4157,38 @@
     }
 
     /* ===================== 프로젝트 관리 ===================== */
+    // 화면 상단 전환 버튼은 등록된(활성) 프로젝트 중 하나를 고르는 단순 팝업만 연다(추가·수정·활성화 등은 "프로젝트 관리" 메뉴, 2026-12-29)
     function onClickProjectSwitch() {
-      requireAuthThen(openProjectModal, '프로젝트 전환은 관리자만 가능합니다.');
+      requireAuthThen(openProjectSwitchModal, '프로젝트 전환은 관리자만 가능합니다.');
+    }
+
+    function openProjectSwitchModal() {
+      setModalOpen(document.getElementById('projSwitchOverlay'), true);
+      renderProjectSwitchList();
+    }
+
+    function closeProjSwitchModal() {
+      setModalOpen(document.getElementById('projSwitchOverlay'), false);
+    }
+
+    function renderProjectSwitchList() {
+      const box = document.getElementById('projSwitchList');
+      const client = getSupabaseClient();
+      if (!client) { box.innerHTML = '<div class="proj-empty">Supabase 연결이 필요합니다.</div>'; return; }
+      box.innerHTML = '<div class="proj-empty">불러오는 중…</div>';
+      client.from('wbs_gen_projects').select('*').eq('is_active', true).order('name').then(({ data, error }) => {
+        if (error) { showToast('프로젝트 목록 오류: ' + (error?.message || String(error)), 'err'); return; }
+        const list = data || [];
+        if (list.length === 0) { box.innerHTML = '<div class="proj-empty">등록된 프로젝트가 없습니다.</div>'; return; }
+        box.innerHTML = list.map(p => {
+          const isCurrent = _currentProject && _currentProject.id === p.id;
+          const escapedP = esc(JSON.stringify(p));
+          return `<button type="button" class="proj-switch-item${isCurrent ? ' current' : ''}" data-p="${escapedP}" ${isCurrent ? 'disabled' : "onclick=\"selectProject(JSON.parse(this.dataset.p))\""}>
+            <span class="proj-switch-name">${esc(p.name)}</span>
+            ${isCurrent ? '<span class="badge-info">현재 선택</span>' : ''}
+          </button>`;
+        }).join('');
+      });
     }
 
     // 프로젝트 관리의 기본 필터는 '활성 프로젝트'(2단계 P행)
@@ -4161,14 +4205,10 @@
       renderProjectList();
     }
 
-    function openProjectModal() {
-      setModalOpen(document.getElementById('projOverlay'), true);
-      setProjStatusFilter('active');
-    }
-
-    function closeProjModal() {
-      setModalOpen(document.getElementById('projOverlay'), false);
+    // 프로젝트 관리는 레이어 팝업이 아닌 화면(2026-12-29) — 목록·검색은 화면으로, 등록 폼만 화면 안 인라인 패널로 유지
+    function renderProjectsPage() {
       closeProjAddForm();
+      setProjStatusFilter('active');
     }
 
     function openProjAddForm(editData) {
@@ -4226,7 +4266,8 @@
       updateUrlParam(null); // 다른 프로젝트의 ?id= 파라미터 제거
       updateShareLinkParams(null, null); // 다른 프로젝트의 공유 링크(?project=&item=)도 제거
       updateProjectUI();
-      closeProjModal();
+      closeProjSwitchModal();
+      closeProjAddForm();
       WBS_DATA = []; CURRENT_SOURCE_NAME = ''; CURRENT_FILE_BUFFER = null;
       TODAY = startOfDay(new Date());
       // 이전 프로젝트의 파일 정보가 저장 바에 남지 않게 숨김(IR-11)
@@ -4270,17 +4311,21 @@
           return;
         }
         const all = data || [];
-        // 기본 필터는 '활성 프로젝트', '비활성 프로젝트'·'전체'도 제공(2단계 P행)
+        const keyword = (document.getElementById('projSearchKeyword')?.value || '').trim().toLowerCase();
+        // 기본 필터는 '활성 프로젝트', '비활성 프로젝트'·'전체'도 제공(2단계 P행). 검색어는 프로젝트명 포함 검색(2026-12-29 화면 전환)
         const list = all.filter(p => {
-          if (_projStatusFilter === 'inactive') return p.is_active === false;
-          if (_projStatusFilter === 'all') return true;
-          return p.is_active !== false;
+          const statusOk = _projStatusFilter === 'inactive' ? p.is_active === false
+            : _projStatusFilter === 'all' ? true
+            : p.is_active !== false;
+          return statusOk && (!keyword || (p.name || '').toLowerCase().includes(keyword));
         });
         renderListControls('projects', document.getElementById('projList'), list.length, renderProjectList);
         if (list.length === 0) {
-          document.getElementById('projList').innerHTML = _projStatusFilter === 'active'
-            ? '<div class="proj-empty">등록된 프로젝트가 없습니다.<br>새 프로젝트 추가를 눌러 시작해 주세요.</div>'
-            : '<div class="proj-empty">해당하는 프로젝트가 없습니다.</div>';
+          document.getElementById('projList').innerHTML = keyword
+            ? '<div class="proj-empty">검색 결과가 없습니다. 검색어를 확인해 주세요.</div>'
+            : (_projStatusFilter === 'active'
+              ? '<div class="proj-empty">등록된 프로젝트가 없습니다.<br>새 프로젝트 추가를 눌러 시작해 주세요.</div>'
+              : '<div class="proj-empty">해당하는 프로젝트가 없습니다.</div>');
           return;
         }
         document.getElementById('projList').innerHTML = listSlice('projects', list).map(p => {
@@ -4371,7 +4416,7 @@
     }
 
     document.addEventListener('keydown', ev => {
-      if (ev.key === 'Escape' && document.getElementById('projOverlay').classList.contains('open')) closeProjModal();
+      if (ev.key === 'Escape' && document.getElementById('projSwitchOverlay').classList.contains('open')) closeProjSwitchModal();
     });
 
     const uploadZone = document.getElementById('uploadZone');
