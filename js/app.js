@@ -2589,7 +2589,8 @@
     function postBlankState() {
       return {
         rows: [], total: 0, loadedProjectId: null, selectedId: null, mode: 'list', detail: null, err: false, token: 0, editor: null, viewEditor: null,
-        detailAttachments: [], attachExisting: [], attachRemovedIds: new Set(), attachPending: []
+        detailAttachments: [], attachExisting: [], attachRemovedIds: new Set(), attachPending: [],
+        sortField: 'created_at', sortDir: 'desc'
       };
     }
     // 첨부파일(5단계): 실제 파일은 Storage 버킷에, DB(wbs_gen_attachments)는 경로만 가진다
@@ -2605,12 +2606,63 @@
     // PostgREST or() 필터 문자열 안에서 쉼표·괄호·역슬래시는 조건 구분자로 해석되므로 리터럴로 이스케이프
     function postEscapeOrFilter(s) { return String(s).replace(/[\\,()]/g, c => '\\' + c); }
 
-    function postBuildQuery(type, keyword, from, to) {
+    // 조회기간(등록일)·키워드 검색 구분(제목/제목+내용)·정렬까지 함께 반영(2026-12-28 게시판 검색·목록 구조 확장)
+    const POST_SORTABLE_FIELDS = ['title', 'created_at', 'views'];
+    function postBuildQuery(type, opts, from, to) {
+      const { keyword, keywordField, dateFrom, dateTo, sortField, sortDir } = opts;
       const client = getSupabaseClient();
       let q = client.from('wbs_gen_posts').select('id, title, views, created_at', { count: 'exact' })
         .eq('project_id', _currentProject.id).eq('board_type', type);
-      if (keyword) { const k = postEscapeOrFilter(keyword); q = q.or(`title.ilike.%${k}%,body_text.ilike.%${k}%`); }
-      return q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+      if (keyword) {
+        const k = postEscapeOrFilter(keyword);
+        q = keywordField === 'title' ? q.ilike('title', `%${k}%`) : q.or(`title.ilike.%${k}%,body_text.ilike.%${k}%`);
+      }
+      if (dateFrom) q = q.gte('created_at', dateFrom + 'T00:00:00');
+      if (dateTo) q = q.lte('created_at', dateTo + 'T23:59:59.999');
+      const field = POST_SORTABLE_FIELDS.includes(sortField) ? sortField : 'created_at';
+      const ascending = sortDir === 'asc';
+      return q.order(field, { ascending }).order('id', { ascending }).range(from, to);
+    }
+
+    function postFilterOpts(type) {
+      const st = _post[type];
+      return {
+        keyword: (postEl(type, 'SearchKeyword')?.value || '').trim(),
+        keywordField: postEl(type, 'SearchField')?.value || 'all',
+        dateFrom: postEl(type, 'DateFrom')?.value || '',
+        dateTo: postEl(type, 'DateTo')?.value || '',
+        sortField: st.sortField, sortDir: st.sortDir
+      };
+    }
+
+    // 조회기간·키워드 검색 구분·검색어·빠른기간 선택을 모두 기본값으로 되돌림(검색 입력 초기화 전용 — 목록 재조회는 호출부가 처리)
+    function postResetFilterFields(type) {
+      const kwEl = postEl(type, 'SearchKeyword'); if (kwEl) kwEl.value = '';
+      const fieldEl = postEl(type, 'SearchField'); if (fieldEl) fieldEl.value = 'all';
+      const fromEl = postEl(type, 'DateFrom'); if (fromEl) fromEl.value = '';
+      const toEl = postEl(type, 'DateTo'); if (toEl) toEl.value = '';
+      const group = postEl(type, 'QuickRange');
+      if (group) group.querySelectorAll('.btn-quick-range').forEach(b => b.classList.remove('active'));
+    }
+
+    // 빠른기간 버튼: 오늘을 기준으로 조회기간(등록일) 두 날짜를 채우고 선택 버튼만 강조(검색 버튼을 눌러야 실제 적용)
+    function onPostQuickRange(type, key) {
+      const to = new Date(); const from = new Date(to);
+      if (key === 'day') from.setDate(from.getDate() - 1);
+      else if (key === 'week') from.setDate(from.getDate() - 7);
+      else if (key === 'month') from.setMonth(from.getMonth() - 1);
+      else if (key === '3month') from.setMonth(from.getMonth() - 3);
+      else if (key === '6month') from.setMonth(from.getMonth() - 6);
+      else if (key === 'year') from.setFullYear(from.getFullYear() - 1);
+      const fromEl = postEl(type, 'DateFrom'); if (fromEl) fromEl.value = fmt(from);
+      const toEl = postEl(type, 'DateTo'); if (toEl) toEl.value = fmt(to);
+      const group = postEl(type, 'QuickRange');
+      if (group) group.querySelectorAll('.btn-quick-range').forEach(b => b.classList.toggle('active', b.dataset.range === key));
+    }
+
+    function onPostResetClick(type) {
+      postResetFilterFields(type);
+      onPostSearchClick(type);
     }
 
     // 목록은 서버에서 검색·정렬·페이징까지 끝낸 결과만 받는다(본문 전체를 매번 내려받지 않음)
@@ -2620,14 +2672,14 @@
       const client = getSupabaseClient();
       if (!client) { st.rows = []; st.total = 0; st.err = true; return; }
       const token = ++st.token;
-      const keyword = (postEl(type, 'SearchKeyword')?.value || '').trim();
+      const opts = postFilterOpts(type);
       const ls = listState('post-' + type);
-      let { data, error, count } = await postBuildQuery(type, keyword, (ls.page - 1) * ls.size, ls.page * ls.size - 1);
+      let { data, error, count } = await postBuildQuery(type, opts, (ls.page - 1) * ls.size, ls.page * ls.size - 1);
       if (token !== st.token) return;
       // 삭제 등으로 마지막 쪽이 비면 있는 마지막 쪽을 다시 받는다
       if (!error && (data || []).length === 0 && count > 0 && ls.page > 1) {
         ls.page = Math.max(1, Math.ceil(count / ls.size));
-        ({ data, error, count } = await postBuildQuery(type, keyword, (ls.page - 1) * ls.size, ls.page * ls.size - 1));
+        ({ data, error, count } = await postBuildQuery(type, opts, (ls.page - 1) * ls.size, ls.page * ls.size - 1));
         if (token !== st.token) return;
       }
       if (error) { console.error('게시글 목록 조회 오류:', error); st.rows = []; st.total = 0; st.err = true; return; }
@@ -2641,13 +2693,6 @@
         if (token !== st.token) return;
         st.rows.forEach(r => { r.attach_count = counts[r.id] || 0; });
       }
-    }
-
-    async function postFetchDetail(id) {
-      const client = getSupabaseClient();
-      if (!client) return null;
-      const { data } = await client.from('wbs_gen_posts').select('*').eq('id', id).maybeSingle();
-      return data || null;
     }
 
     async function postFetchAttachments(postId) {
@@ -2701,69 +2746,48 @@
     }
 
     // 화면 이동·프로젝트 전환 후 공통으로 호출(renderReqPage와 같은 구조, DF-034 경쟁 상태 방지 패턴 포함)
+    // 목록·상세·작성/수정이 각각 별도 페이지로 분리되어(2026-12-29, 게시판 화면 구성 원칙) 이 함수는 목록만 책임진다
     async function renderPostPage(type) {
       const st = _post[type];
-      const listView = postEl(type, 'ListView');
-      if (!listView) return; // 페이지가 아직 렌더링되지 않은 시점
+      const tbody = postEl(type, 'TableBody');
+      if (!tbody) return; // 페이지가 아직 렌더링되지 않은 시점
       const projectId = _currentProject ? _currentProject.id : null;
       const isProjectChange = st.loadedProjectId !== projectId;
       if (isProjectChange) {
         resetListPage('post-' + type);
         st.selectedId = null; st.mode = 'list'; st.detail = null;
-        const kwEl = postEl(type, 'SearchKeyword'); if (kwEl) kwEl.value = '';
+        st.sortField = 'created_at'; st.sortDir = 'desc';
+        postResetFilterFields(type);
       }
       if (!projectId) {
         st.loadedProjectId = null; st.rows = []; st.total = 0;
-        renderPostBody(type);
+        renderPostList(type);
         return;
       }
-      renderPostBody(type, true); // 불러오는 중 표시
+      renderPostList(type, true); // 불러오는 중 표시
       await postLoadList(type);
       if (!_currentProject || _currentProject.id !== projectId) return; // 그 사이 프로젝트 전환됨
       st.loadedProjectId = projectId;
-      renderPostBody(type);
-      if (isProjectChange) {
-        await applyLinkItemParam('p-' + type, async id => {
-          const row = await postFetchDetail(id);
-          return (row && row.project_id === projectId && row.board_type === type) ? row : null;
-        }, id => selectPost(type, id));
-      }
-    }
-
-    function renderPostBody(type, loading) {
-      const st = _post[type];
-      const listView = postEl(type, 'ListView');
-      const detailView = postEl(type, 'DetailView');
-      if (st.mode === 'list') {
-        listView.hidden = false; detailView.hidden = true;
-        renderPostList(type, loading);
-      } else {
-        listView.hidden = true; detailView.hidden = false;
-        renderPostDetailBody(type);
-      }
+      renderPostList(type);
     }
 
     function renderPostList(type, loading) {
       const st = _post[type];
       const tbody = postEl(type, 'TableBody');
-      const summary = postEl(type, 'CountSummary');
+      postRenderSortIndicators(type);
       if (!_currentProject) {
         tbody.innerHTML = '<tr><td colspan="5" class="table-empty">프로젝트를 먼저 선택해 주세요.</td></tr>';
-        summary.textContent = '';
         return;
       }
       if (loading) {
         tbody.innerHTML = '<tr><td colspan="5" class="table-empty">불러오는 중…</td></tr>';
-        summary.textContent = '';
         return;
       }
       if (st.err) {
         tbody.innerHTML = '<tr><td colspan="5" class="table-empty">목록을 불러오지 못했습니다. 다시 시도해 주세요.</td></tr>';
-        summary.textContent = '';
         return;
       }
       const keyword = (postEl(type, 'SearchKeyword')?.value || '').trim();
-      summary.textContent = `총 ${st.total}건`;
       renderListControls('post-' + type, tbody.closest('.table-wrap'), st.total, () => renderPostPage(type));
       if (st.rows.length === 0) {
         const emptyMsg = keyword ? '검색 결과가 없습니다. 검색어를 확인해 주세요.'
@@ -2788,14 +2812,56 @@
       renderPostPage(type);
     }
 
-    // 활성 게시글 상세 열기 성공 시에만 조회수 1 증가. 재선택·재렌더링·오류·비활성 조회에는 증가하지 않음(02 설계서 B절 설계안)
-    async function selectPost(type, id) {
+    // 목록 열 제목 클릭 정렬 — 같은 열을 다시 누르면 방향 전환, 다른 열을 누르면 그 열 기준으로 새로 정렬(2026-12-28 게시판 목록 구조 확장)
+    function onPostSortClick(type, field) {
       const st = _post[type];
+      if (st.sortField === field) st.sortDir = st.sortDir === 'asc' ? 'desc' : 'asc';
+      else { st.sortField = field; st.sortDir = field === 'title' ? 'asc' : 'desc'; }
+      resetListPage('post-' + type);
+      renderPostPage(type);
+    }
+
+    function postRenderSortIndicators(type) {
+      const st = _post[type];
+      POST_SORTABLE_FIELDS.forEach(field => {
+        const th = postEl(type, 'Sort-' + field);
+        if (!th) return;
+        const active = st.sortField === field;
+        th.classList.toggle('sorted-asc', active && st.sortDir === 'asc');
+        th.classList.toggle('sorted-desc', active && st.sortDir === 'desc');
+        th.setAttribute('aria-sort', active ? (st.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+      });
+    }
+
+    // 목록에서 제목을 클릭하면 상세 페이지로 이동만 하고, 실제 조회(조회수 증가 포함)는 그 페이지가 열릴 때 renderPostViewPage가 한다
+    function selectPost(type, id) {
       if (!Number.isInteger(id)) return;
-      if (st.mode === 'view' && st.selectedId === id && st.detail) return; // 이미 열람 중인 항목 — 중복 증가 방지
-      st.selectedId = id; st.mode = 'view'; st.detail = null;
-      renderPostBody(type);
-      updateShareLinkParams(_currentProject ? _currentProject.id : null, id);
+      const st = _post[type];
+      if (st.selectedId !== id) { st.selectedId = id; st.detail = null; }
+      requireAuth('p-' + type + '-view');
+    }
+
+    function backToPostList(type) {
+      const st = _post[type];
+      st.mode = 'list'; st.selectedId = null; st.detail = null;
+      updateShareLinkParams(_currentProject ? _currentProject.id : null, null);
+      requireAuth('p-' + type); // 목록 페이지로 이동 — navigateTo가 renderPostPage를 다시 호출해 최신 상태로 불러옴
+    }
+
+    // 상세 페이지(p-{type}-view)가 열릴 때마다 호출. 공유 주소(?project=&item=)로 바로 들어온 경우도 이 함수가 처리한다
+    // 활성 게시글 상세 열기 성공 시에만 조회수 1 증가. 재선택·재렌더링·오류·비활성 조회에는 증가하지 않음(02 설계서 B절 설계안)
+    async function renderPostViewPage(type) {
+      const st = _post[type];
+      if (!_currentProject) { requireAuth('p-' + type); return; }
+      const raw = new URLSearchParams(window.location.search).get('item');
+      const itemId = /^\d+$/.test(raw || '') ? Number(raw) : null;
+      const id = st.selectedId ?? itemId;
+      if (id == null) { requireAuth('p-' + type); return; } // 선택된 항목 없이 상세 주소로 바로 들어오면 목록으로
+      st.selectedId = id; st.mode = 'view';
+      updateShareLinkParams(_currentProject.id, id);
+      if (st.detail && st.detail.id === id) { renderPostView(type, st.detail); return; } // 이미 불러온 항목 재표시(중복 조회수 증가 방지)
+      const box = postEl(type, 'DetailBody');
+      if (box) box.innerHTML = '<div class="post-detail-empty">불러오는 중…</div>';
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); backToPostList(type); return; }
       // board_type 비교 없이 id만 보면 주간보고서 id로 회의록 페이지를 열어도 내용이 보였다(DF-039)
@@ -2813,24 +2879,16 @@
           const row = st.rows.find(r => r.id === id); if (row) row.views = upd.views;
         }
       }
-      if (st.selectedId === id) renderPostBody(type);
+      if (st.selectedId === id) renderPostView(type, st.detail);
     }
 
-    function backToPostList(type) {
+    // 작성/수정 페이지(p-{type}-form)가 열릴 때마다 호출. 대상(mode·selectedId)이 메모리에 없으면(새로고침 등) 목록으로 되돌린다
+    function renderPostFormPage(type) {
       const st = _post[type];
-      st.mode = 'list'; st.selectedId = null; st.detail = null;
-      updateShareLinkParams(_currentProject ? _currentProject.id : null, null);
-      renderPostPage(type); // 검색어·페이지는 유지한 채 다시 불러옴(목록 복귀 시 조회수 등 최신화)
-    }
-
-    function renderPostDetailBody(type) {
-      const st = _post[type];
-      const box = postEl(type, 'DetailBody');
-      st.editor = null; st.viewEditor = null; // 이전 모드의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
+      if (!_currentProject) { requireAuth('p-' + type); return; }
       if (st.mode === 'add') { renderPostForm(type, null); return; }
-      if (!st.detail) { box.innerHTML = '<div class="post-detail-empty">불러오는 중…</div>'; return; }
-      if (st.mode === 'edit') { renderPostForm(type, st.detail); return; }
-      renderPostView(type, st.detail);
+      if (st.mode === 'edit' && st.detail) { renderPostForm(type, st.detail); return; }
+      requireAuth('p-' + type);
     }
 
     // 기존 ensureMailEditor와 같은 Quill 2.0.3 Snow 설정이되, 메일과는 분리된 인스턴스(02 설계서 B절)
@@ -2865,6 +2923,8 @@
     }
 
     function renderPostView(type, row) {
+      const st = _post[type];
+      st.viewEditor = null; // 이전 화면의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
       const box = postEl(type, 'DetailBody');
       box.innerHTML = `
         <div class="post-detail-head">
@@ -2933,7 +2993,7 @@
       const st = _post[type];
       st.attachExisting = st.detailAttachments || []; st.attachRemovedIds = new Set(); st.attachPending = [];
       st.mode = 'edit';
-      renderPostBody(type);
+      requireAuth('p-' + type + '-form');
     }
     function onClickPostAdd(type) {
       if (!_currentProject) { showToast('프로젝트를 먼저 선택해 주세요.', 'err'); return; }
@@ -2941,12 +3001,15 @@
       const st = _post[type];
       st.mode = 'add'; st.selectedId = null; st.detail = null;
       st.attachExisting = []; st.attachRemovedIds = new Set(); st.attachPending = [];
-      renderPostBody(type);
+      requireAuth('p-' + type + '-form');
     }
 
     function renderPostForm(type, row) {
-      const box = postEl(type, 'DetailBody');
+      const st = _post[type];
+      st.editor = null; // 이전 화면의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
+      const box = postEl(type, 'FormPanel');
       const isAdd = !row;
+      const crumb = postEl(type, 'FormCrumb'); if (crumb) crumb.textContent = isAdd ? '작성' : '수정';
       box.innerHTML = `
         <h2 class="post-detail-title">${isAdd ? (POST_BOARD_LABEL[type] + ' 작성') : (POST_BOARD_LABEL[type] + ' 수정')}</h2>
         <div class="post-form-field">
@@ -3089,8 +3152,8 @@
         if (!ok) return;
       }
       await cleanupPendingAttachments(type);
-      if (row) { st.mode = 'view'; } else { st.mode = 'list'; st.selectedId = null; }
-      renderPostBody(type);
+      if (row) { st.mode = 'view'; requireAuth('p-' + type + '-view'); }
+      else { st.mode = 'list'; st.selectedId = null; requireAuth('p-' + type); }
     }
 
     async function savePostForm(type, id) {
@@ -3148,8 +3211,8 @@
       }
       st.attachPending = []; st.attachRemovedIds = new Set();
       st.detailAttachments = await postFetchAttachments(savedId);
-      renderPostBody(type);
       updateShareLinkParams(_currentProject.id, st.selectedId);
+      requireAuth('p-' + type + '-view');
     }
 
     async function onClickPostDelete(type) {

@@ -938,7 +938,18 @@ a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line)
 .filter-row[hidden] { display: none; }
 .filter-row select { min-width: 160px; }
 .filter-row input { flex: 1; min-width: 220px; max-width: 360px; }
+.filter-row input[type="date"] { flex: 0 0 auto; width: 160px; min-width: 0; max-width: none; }
 .member-filter-row { margin-bottom: 16px; }
+/* 검색 필터 카드: 조건 입력 행 + 검색 버튼 행을 분리하고, 버튼 행은 카드 오른쪽 끝으로 정렬(DESIGN_GUIDE.md 5.2) */
+.search-filter-card { gap: 0; }
+.search-filter-card .filter-row + .filter-row { margin-top: 12px; }
+.filter-row-label { min-width: 110px; font-size: 13px; color: var(--text-main); flex-shrink: 0; }
+.filter-range-sep { color: var(--text-muted); }
+.quick-range-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-quick-range { padding: 0 12px; }
+.btn-quick-range.active { background: var(--primary-light); color: var(--primary-blue); border-color: var(--primary-line); }
+.filter-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eaedf3; }
+.filter-action-row[hidden] { display: none; }
 
 .tree-ctrl-bar { display: flex; justify-content: flex-end; gap: 8px; }
 .tree-ctrl-bar .btn.is-active { background: var(--primary-light); color: var(--primary-blue); border-color: #bcd6f5; font-weight: 400; }
@@ -1159,7 +1170,7 @@ a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line)
 .member-actions .btn-row + .btn-row { margin-left: 0; }
 
 /* ===================== 일정 관련 메일보내기 ===================== */
-.list-controls { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 10px; }
+.list-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .grid-page-summary { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
 select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .pagination-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 16px; }
@@ -1454,11 +1465,15 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .data-grid-resize-handle:hover::after, .data-grid-resize-handle.resizing::after { background: var(--primary-blue); }
 
 /* ===================== 4.5 게시판 — 주간보고서·회의록(4단계) ===================== */
-.post-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.post-toolbar-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-.post-count-summary { font-size: 13px; color: var(--text-muted); margin-left: 8px; }
 .post-table td.post-title-cell { text-align: left; cursor: pointer; }
 .post-table td.post-title-cell:hover { color: var(--primary-blue); text-decoration: underline; }
+.sortable-th { cursor: pointer; user-select: none; }
+.sortable-th::after { content: '\21C5'; margin-left: 4px; font-size: 11px; color: var(--text-muted); display: inline-block; }
+.sortable-th.sorted-asc::after { content: '\25B2'; color: var(--primary-blue); }
+.sortable-th.sorted-desc::after { content: '\25BC'; color: var(--primary-blue); }
+/* 등록(작성) 버튼을 목록 카드 우측 하단에 배치(참고 이미지 구조, 2026-12-28) — 화면 전체가 아니라 카드 안쪽 기준으로 고정해 내용이 적어도 카드 바로 아래 붙음 */
+.post-table-card { position: relative; padding-bottom: 72px; }
+.btn-fab { position: absolute; right: var(--content-card-padding); bottom: var(--content-card-padding); z-index: 5; box-shadow: var(--shadow-md); }
 
 .post-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .post-detail-head-info { min-width: 0; }
@@ -1489,6 +1504,8 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-form-label { display: block; font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
 .post-form-field input.form-control { width: 100%; }
 .post-edit-body-editor { background: #ffffff; border: 1px solid var(--border-divider); border-radius: var(--radius-md); }
+.post-edit-body-editor .ql-editor { min-height: 280px; padding: 14px; line-height: 1.8; }
+.post-edit-body-editor .ql-editor.ql-blank::before { color: var(--text-placeholder); font-style: normal; left: 14px; right: 14px; }
 .post-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
 
 /* 4.3 출력 규격 — 현재 화면(main)만 A4 가로, 여백 10mm, 배경·배지 색 유지, 조작 요소 제외(UI-08) */

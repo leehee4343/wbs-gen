@@ -560,30 +560,79 @@
           </ol>
         </div>
 
-        <div class="card post-list-view" id="postWeeklyListView">
-          <div class="card-header post-toolbar">
-            <div class="filter-row">
-              <input type="text" id="postWeeklySearchKeyword" placeholder="제목·내용 검색" aria-label="주간보고서 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('weekly');}">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="onPostSearchClick('weekly')">검색</button>
-              <span class="post-count-summary" id="postWeeklyCountSummary"></span>
-            </div>
-            <div class="post-toolbar-buttons">
-              <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                작성
-              </button>
+        <div class="card search-filter-card">
+          <div class="filter-row">
+            <span class="filter-row-label">조회기간(등록일)</span>
+            <input type="date" id="postWeeklyDateFrom" aria-label="주간보고서 조회 시작일">
+            <span class="filter-range-sep">~</span>
+            <input type="date" id="postWeeklyDateTo" aria-label="주간보고서 조회 종료일">
+            <div class="quick-range-group" id="postWeeklyQuickRange">
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="day" onclick="onPostQuickRange('weekly','day')">하루 전</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="week" onclick="onPostQuickRange('weekly','week')">1주일</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="month" onclick="onPostQuickRange('weekly','month')">1개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="3month" onclick="onPostQuickRange('weekly','3month')">3개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="6month" onclick="onPostQuickRange('weekly','6month')">6개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="year" onclick="onPostQuickRange('weekly','year')">1년</button>
             </div>
           </div>
+          <div class="filter-row">
+            <span class="filter-row-label">키워드 검색</span>
+            <select id="postWeeklySearchField" aria-label="주간보고서 검색 구분">
+              <option value="all">제목+내용</option>
+              <option value="title">제목</option>
+            </select>
+            <input type="text" id="postWeeklySearchKeyword" placeholder="검색어를 입력하세요." aria-label="주간보고서 검색어" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('weekly');}">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search post-toolbar-actions" type="button" onclick="onPostSearchClick('weekly')">검색</button>
+            <button class="btn btn-secondary" type="button" onclick="onPostResetClick('weekly')">초기화</button>
+          </div>
+        </div>
+        <div class="card post-table-card">
           <div class="table-wrap">
             <table class="data-table post-table">
-              <thead><tr><th style="width:60px">No</th><th>제목</th><th style="width:100px">첨부파일</th><th style="width:130px">등록일</th><th style="width:90px">조회수</th></tr></thead>
+              <thead><tr>
+                <th style="width:60px">No</th>
+                <th class="sortable-th" id="postWeeklySort-title" onclick="onPostSortClick('weekly','title')">제목</th>
+                <th style="width:100px">첨부파일</th>
+                <th class="sortable-th" style="width:130px" id="postWeeklySort-created_at" onclick="onPostSortClick('weekly','created_at')">등록일</th>
+                <th class="sortable-th" style="width:90px" id="postWeeklySort-views" onclick="onPostSortClick('weekly','views')">조회수</th>
+              </tr></thead>
               <tbody id="postWeeklyTableBody"></tbody>
             </table>
           </div>
+          <button class="btn btn-critical-primary btn-fab admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('weekly'), '주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            작성
+          </button>
         </div>
+      </section>
 
-        <div class="card post-detail-view" id="postWeeklyDetailView" hidden>
+      <section class="page" id="p-weekly-view">
+        <div class="page-header">
+          <h1 class="page-title">주간보고서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">주간보고서</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">상세보기</li>
+          </ol>
+        </div>
+        <div class="card post-detail-view">
           <div id="postWeeklyDetailBody"></div>
+        </div>
+      </section>
+
+      <section class="page" id="p-weekly-form">
+        <div class="page-header">
+          <h1 class="page-title">주간보고서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">주간보고서</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page" id="postWeeklyFormCrumb">작성</li>
+          </ol>
+        </div>
+        <div class="card post-form-view">
+          <div id="postWeeklyFormPanel"></div>
         </div>
       </section>
 
@@ -597,33 +646,80 @@
           </ol>
         </div>
 
-        <div class="card post-list-view" id="postMinutesListView">
-          <div class="card-header post-toolbar">
-            <div class="filter-row">
-              <input type="text" id="postMinutesSearchKeyword" placeholder="제목·내용 검색" aria-label="회의록 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('minutes');}">
-              <button class="btn btn-secondary post-toolbar-actions" type="button" onclick="onPostSearchClick('minutes')">검색</button>
-              <span class="post-count-summary" id="postMinutesCountSummary"></span>
-            </div>
-            <div class="post-toolbar-buttons">
-              <button class="btn btn-critical-primary post-toolbar-actions admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                작성
-              </button>
+        <div class="card search-filter-card">
+          <div class="filter-row">
+            <span class="filter-row-label">조회기간(등록일)</span>
+            <input type="date" id="postMinutesDateFrom" aria-label="회의록 조회 시작일">
+            <span class="filter-range-sep">~</span>
+            <input type="date" id="postMinutesDateTo" aria-label="회의록 조회 종료일">
+            <div class="quick-range-group" id="postMinutesQuickRange">
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="day" onclick="onPostQuickRange('minutes','day')">하루 전</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="week" onclick="onPostQuickRange('minutes','week')">1주일</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="month" onclick="onPostQuickRange('minutes','month')">1개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="3month" onclick="onPostQuickRange('minutes','3month')">3개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="6month" onclick="onPostQuickRange('minutes','6month')">6개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="year" onclick="onPostQuickRange('minutes','year')">1년</button>
             </div>
           </div>
+          <div class="filter-row">
+            <span class="filter-row-label">키워드 검색</span>
+            <select id="postMinutesSearchField" aria-label="회의록 검색 구분">
+              <option value="all">제목+내용</option>
+              <option value="title">제목</option>
+            </select>
+            <input type="text" id="postMinutesSearchKeyword" placeholder="검색어를 입력하세요." aria-label="회의록 검색어" onkeydown="if(event.key==='Enter'){event.preventDefault();onPostSearchClick('minutes');}">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search post-toolbar-actions" type="button" onclick="onPostSearchClick('minutes')">검색</button>
+            <button class="btn btn-secondary" type="button" onclick="onPostResetClick('minutes')">초기화</button>
+          </div>
+        </div>
+        <div class="card post-table-card">
           <div class="table-wrap">
             <table class="data-table post-table">
-              <thead><tr><th style="width:60px">No</th><th>제목</th><th style="width:100px">첨부파일</th><th style="width:130px">등록일</th><th style="width:90px">조회수</th></tr></thead>
+              <thead><tr>
+                <th style="width:60px">No</th>
+                <th class="sortable-th" id="postMinutesSort-title" onclick="onPostSortClick('minutes','title')">제목</th>
+                <th style="width:100px">첨부파일</th>
+                <th class="sortable-th" style="width:130px" id="postMinutesSort-created_at" onclick="onPostSortClick('minutes','created_at')">등록일</th>
+                <th class="sortable-th" style="width:90px" id="postMinutesSort-views" onclick="onPostSortClick('minutes','views')">조회수</th>
+              </tr></thead>
               <tbody id="postMinutesTableBody"></tbody>
             </table>
           </div>
+          <button class="btn btn-critical-primary btn-fab admin-only" type="button" onclick="requireAuthThen(() => onClickPostAdd('minutes'), '회의록 작성은 관리자 확인 후 이용할 수 있습니다.')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            작성
+          </button>
         </div>
+      </section>
 
-        <div class="card post-detail-view" id="postMinutesDetailView" hidden>
+      <section class="page" id="p-minutes-view">
+        <div class="page-header">
+          <h1 class="page-title">회의록</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">회의록</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">상세보기</li>
+          </ol>
+        </div>
+        <div class="card post-detail-view">
           <div id="postMinutesDetailBody"></div>
         </div>
       </section>
 
+      <section class="page" id="p-minutes-form">
+        <div class="page-header">
+          <h1 class="page-title">회의록</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">회의록</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page" id="postMinutesFormCrumb">작성</li>
+          </ol>
+        </div>
+        <div class="card post-form-view">
+          <div id="postMinutesFormPanel"></div>
+        </div>
       </section>
 
       <!-- ================= 프로젝트 관리 ================= -->
