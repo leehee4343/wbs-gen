@@ -3390,14 +3390,12 @@
       renderUploadHistory();   // 저장·삭제·프로젝트 전환 때마다 업로드 목록도 함께 갱신(DF-023)
       getCombinedHistoryList().then(list => {
         const badge = document.getElementById('navCountHistory');
-        const label = document.getElementById('historyCountLabel');
         if (list.length > 0) {
           badge.textContent = list.length;
           badge.hidden = false;
         } else {
           badge.hidden = true;
         }
-        if (label) label.textContent = `총 ${list.length}건`;
       });
     }
 
@@ -3770,11 +3768,9 @@
       if (!sel) return;
       const selectedDate = sel.value;
       const container = document.getElementById('historyList');
-      const label = document.getElementById('historyCountLabel');
 
       getCombinedHistoryList().then(all => {
         if (renderVersion !== historyRenderVersion) return;
-        if (label) label.textContent = `총 ${all.length}건`;
         const badge = document.getElementById('navCountHistory');
         if (badge) {
           badge.textContent = all.length; badge.hidden = !(all.length > 0);
@@ -3785,9 +3781,10 @@
         sel.innerHTML = '<option value="">전체</option>' +
           dates.map(d => `<option value="${d}"${d === selectedDate ? ' selected' : ''}>${fmtDot(d)}</option>`).join('');
 
+        // 정렬 드롭다운(2026-12-28 추가) — 기본 최신순(UI-10과 동일), 오래된순 선택 시 역순
+        const sortDir = document.getElementById('histSortOrder')?.value === 'asc' ? -1 : 1;
         const list = all.filter(r => !selectedDate || r.wbsDate === selectedDate)
-          // 최신 기준일이 맨 위(사용자 요청 2026-10-23, UI-10). 같은 기준일이면 최근 저장이 위
-          .sort((a, b) => b.wbsDate.localeCompare(a.wbsDate) || (b.savedAt || '').localeCompare(a.savedAt || ''));
+          .sort((a, b) => sortDir * (b.wbsDate.localeCompare(a.wbsDate) || (b.savedAt || '').localeCompare(a.savedAt || '')));
 
         renderListControls('history', container, list.length, renderHistoryPage);
         if (list.length === 0) {

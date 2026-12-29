@@ -365,6 +365,7 @@ body.sidebar-collapsed .nav-count { display: none !important; }
   flex-direction: column;
   gap: var(--content-inner-gap);
 }
+.card[hidden] { display: none; }
 
 .card-header {
   display: flex;
@@ -1111,7 +1112,6 @@ a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line)
 .hist-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .hist-toolbar-label { font-size: 13px; color: var(--text-main); white-space: nowrap; }
 .hist-toolbar select { min-width: 180px; }
-.hist-count-chip { margin-left: auto; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
 
 .hist-grid { display: flex; flex-direction: column; gap: var(--content-inner-gap); }
 .hist-card {

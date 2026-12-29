@@ -376,9 +376,11 @@
         <div class="card">
           <div class="card-header">
             <div class="filter-row">
+              <span class="filter-row-label">단계</span>
               <select id="filterPhase" aria-label="단계">
                 <option value="">전체 단계</option>
               </select>
+              <span class="filter-row-label">상태</span>
               <select id="filterStatus" aria-label="상태">
                 <option value="">전체 상태</option>
                 <option value="done">완료</option>
@@ -386,6 +388,7 @@
                 <option value="progress">진행중</option>
                 <option value="upcoming">예정</option>
               </select>
+              <span class="filter-row-label">검색어</span>
               <input type="text" id="filterKeyword" placeholder="TASK명 검색" aria-label="TASK명 검색">
             </div>
             <div class="tree-ctrl-bar">
@@ -907,16 +910,23 @@
             <li class="breadcrumb-item current" aria-current="page">분석 결과 조회</li>
           </ol>
         </div>
-        <div class="card">
+        <div class="card search-filter-card">
           <div class="hist-toolbar">
             <label class="hist-toolbar-label" for="histSearchName">기준일</label>
             <select id="histSearchName">
               <option value="">전체</option>
             </select>
-            <button class="btn btn-secondary" type="button" onclick="onHistSearchClick()">검색</button>
-            <span class="hist-count-chip" id="historyCountLabel">총 0건</span>
+            <label class="hist-toolbar-label" for="histSortOrder">정렬</label>
+            <select id="histSortOrder">
+              <option value="desc">최신순</option>
+              <option value="asc">오래된순</option>
+            </select>
           </div>
-
+          <div class="filter-action-row">
+            <button class="btn btn-search" type="button" onclick="onHistSearchClick()">검색</button>
+          </div>
+        </div>
+        <div class="card">
           <div id="historyList">
             <div class="hist-empty">저장된 분석 결과가 없습니다.<br>WBS 업데이트 후 최종 저장을 눌러 기록을 남겨 주세요.</div>
           </div>
@@ -946,7 +956,9 @@
           </div>
 
           <div class="filter-row member-filter-row">
+            <span class="filter-row-label">프로젝트</span>
             <select id="memberFilterProject" aria-label="프로젝트" onchange="onMemberFilterProjectChange(this.value)"></select>
+            <span class="filter-row-label">검색어</span>
             <input type="text" id="memberFilterKeyword" placeholder="프로젝트, 이름, 역할, 직책, 이메일, 연락처 검색" aria-label="구성원 검색" oninput="resetListPage('members'); renderMemberTable()">
           </div>
 
