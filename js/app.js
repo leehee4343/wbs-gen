@@ -1861,6 +1861,8 @@
     let _reqMode = 'view';         // view | edit | add
     let _reqOpenCats = new Set();  // 펼쳐진 분류(검색·분류 선택 중에는 무시하고 전체 펼침)
     let _reqPendingUpload = null;  // 업로드 검증을 통과해 교체 확인을 기다리는 행 배열
+    let _reqTableSortField = null; // 표 보기 전용 정렬(열 제목 클릭) — null이면 원래 순서(sort_order)
+    let _reqTableSortDir = 'asc';
 
     function reqRowFromDb(row) {
       return {
@@ -1932,7 +1934,7 @@
       const projectId = _currentProject.id;
       const isProjectChange = _reqLoadedProjectId !== projectId;
       if (isProjectChange) {
-        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set();
+        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set(); _reqTableSortField = null; _reqTableSortDir = 'asc';
       }
       treeEl.innerHTML = '<div class="req-tree-empty">불러오는 중…</div>';
       await reqLoadForProject(projectId);
@@ -1954,7 +1956,7 @@
       const projectId = _currentProject.id;
       const isProjectChange = _reqLoadedProjectId !== projectId;
       if (isProjectChange) {
-        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set();
+        _reqCategoryFilter = ''; _reqKeyword = ''; _reqSelectedId = null; _reqMode = 'view'; _reqOpenCats = new Set(); _reqTableSortField = null; _reqTableSortDir = 'asc';
       }
       wrap.innerHTML = '<div class="req-tree-empty">불러오는 중…</div>';
       await reqLoadForProject(projectId);
@@ -2005,7 +2007,7 @@
     // 요구사항이 하나도 없으면 분류·검색 필터와 조회·삭제·추가 기능은 숨기고 엑셀 업로드 안내만 남긴다
     function updateReqToolbarVisibility() {
       const empty = !_reqAll.length;
-      ['reqFilterRow', 'reqTableFilterRow', 'reqTreeTools',
+      ['reqSearchCard', 'reqTableSearchCard', 'reqTreeTools',
         'reqBtnDownloadAll', 'reqBtnDownloadSearch', 'reqBtnDeleteAll', 'reqBtnAdd',
         'reqTableBtnDownloadAll', 'reqTableBtnDownloadSearch'
       ].forEach(id => {
@@ -2031,8 +2033,11 @@
       if (!list.length) { treeEl.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
       const forceOpen = !!(kw || _reqCategoryFilter);
       const cats = reqCategories().filter(c => list.some(r => r.category === c));
+      // 분류 내 정렬(2026-12-28 추가) — 기본은 업로드 순서(고유번호순), 가나다순 선택 시 명칭 기준 재정렬
+      const sortMode = document.getElementById('reqSortOrder')?.value;
       treeEl.innerHTML = cats.map(cat => {
         const items = list.filter(r => r.category === cat);
+        if (sortMode === 'title') items.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'));
         const open = forceOpen || _reqOpenCats.has(cat);
         return `<div class="req-tree-group ${open ? 'open' : ''}" data-cat="${esc(cat)}">
           <button type="button" class="req-tree-group-hd" onclick="toggleReqCategory(this)">
@@ -2094,21 +2099,31 @@
       }
       const list = reqFilteredList();
       if (!list.length) { wrap.innerHTML = '<div class="req-tree-empty">검색 결과가 없습니다.</div>'; return; }
+      // 짧고 구조화된 열(고유번호·분류·명칭)만 정렬 가능 — 긴 서술형 열(정의·세부내용·수행방안 등)은 정렬 의미가 작아 제외(게시판 목록과 같은 기준, 2026-12-28)
+      if (_reqTableSortField) {
+        const field = _reqTableSortField; const dir = _reqTableSortDir === 'asc' ? 1 : -1;
+        list.sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), 'ko') * dir);
+      }
       const kw = _reqKeyword.trim();
       // No·고유번호는 짧은 코드값이라 줄바꿈 없이(nowrap), 나머지는 내용에 맞춰 자연스럽게 줄바꿈(디자인 가이드 5.3.3 "자연 너비")
       // 정렬은 buildReqWorkbook()의 엑셀 서식과 동일 기준(No·고유번호 가운데, 나머지 왼쪽) — "표는 전 칸 가운데 정렬" 기본 규칙의 예외(2026-12-28 사용자 결정)
       const cols = [
-        ['No', null, true, 'center'], ['고유번호', 'code', true, 'center'], ['요구사항 분류', 'category', false, 'left'],
-        ['요구사항 명칭', 'title', false, 'left'], ['요구사항 정의', 'definition', false, 'left'], ['세부내용', 'details', false, 'left'],
-        ['수행방안(개발방안)', 'approach', false, 'left'], ['변경내역', 'change_note', false, 'left'], ['변경근거(회의록 등)', 'change_basis', false, 'left']
+        ['No', null, true, 'center', false], ['고유번호', 'code', true, 'center', true], ['요구사항 분류', 'category', false, 'left', true],
+        ['요구사항 명칭', 'title', false, 'left', true], ['요구사항 정의', 'definition', false, 'left', false], ['세부내용', 'details', false, 'left', false],
+        ['수행방안(개발방안)', 'approach', false, 'left', false], ['변경내역', 'change_note', false, 'left', false], ['변경근거(회의록 등)', 'change_basis', false, 'left', false]
       ];
       wrap.innerHTML = `
         <div class="data-grid-scroll">
           <table class="data-grid-table">
             <colgroup>${cols.map(() => '<col>').join('')}</colgroup>
-            <thead><tr>${cols.map(([label, , , align], i) =>
-              `<th class="align-${align}">${esc(label)}<span class="data-grid-resize-handle" aria-hidden="true"></span></th>`
-            ).join('')}</tr></thead>
+            <thead><tr>${cols.map(([label, key, , align, sortable]) => {
+              const activeSort = sortable && _reqTableSortField === key;
+              const sortCls = activeSort ? (_reqTableSortDir === 'asc' ? ' sorted-asc' : ' sorted-desc') : '';
+              const labelHtml = sortable
+                ? `<span class="th-label sortable-th${sortCls}" onclick="onReqTableSortClick('${key}')">${esc(label)}</span>`
+                : esc(label);
+              return `<th class="align-${align}">${labelHtml}<span class="data-grid-resize-handle" aria-hidden="true"></span></th>`;
+            }).join('')}</tr></thead>
             <tbody>
               ${list.map((r, i) => `<tr>${cols.map(([, key, nowrap, align]) => {
                 const cls = `align-${align}${nowrap ? ' nowrap' : ''}${key && !r[key] ? ' empty' : ''}`;
@@ -2120,6 +2135,12 @@
         </div>`;
       applyReqGridColWidths(wrap.querySelector('table'));
       setupReqGridResize(wrap.querySelector('table'));
+    }
+
+    function onReqTableSortClick(field) {
+      if (_reqTableSortField === field) _reqTableSortDir = _reqTableSortDir === 'asc' ? 'desc' : 'asc';
+      else { _reqTableSortField = field; _reqTableSortDir = 'asc'; }
+      renderReqTable();
     }
 
     function applyReqGridColWidths(table) {

@@ -419,28 +419,41 @@
             <a href="#requirements" class="detail-tab-btn active" role="tab" aria-selected="true">카드 보기</a>
           </div>
         </div>
+        <div class="card search-filter-card" id="reqSearchCard">
+          <div class="filter-row" id="reqFilterRow">
+            <span class="filter-row-label">분류</span>
+            <select id="reqFilterCategory" aria-label="요구사항 분류">
+              <option value="">전체 분류</option>
+            </select>
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="reqSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqSearchClick();}">
+            <span class="filter-row-label">정렬</span>
+            <select id="reqSortOrder" aria-label="분류 내 정렬">
+              <option value="default">고유번호순</option>
+              <option value="title">가나다순</option>
+            </select>
+          </div>
+          <div class="filter-action-row" id="reqFilterActionRow">
+            <button class="btn btn-search" type="button" onclick="onReqSearchClick()">검색</button>
+          </div>
+        </div>
         <div class="card">
           <div class="card-header req-toolbar">
-            <div class="filter-row" id="reqFilterRow">
-              <select id="reqFilterCategory" aria-label="요구사항 분류">
-                <option value="">전체 분류</option>
-              </select>
-              <input type="text" id="reqSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqSearchClick();}">
-              <button class="btn btn-secondary" type="button" onclick="onReqSearchClick()">검색</button>
-              <span class="req-count-summary" id="reqCountSummary"></span>
-            </div>
             <div class="req-action-row">
-              <div class="req-excel-actions">
-                <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
-                <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
-                <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
-                <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
-                <button class="btn btn-delete admin-only" type="button" id="reqBtnDeleteAll" onclick="requireAuthThen(onClickReqDeleteAll, '요구사항 전체 삭제는 관리자 확인 후 이용할 수 있습니다.')">전체 삭제</button>
+              <span class="req-count-summary" id="reqCountSummary"></span>
+              <div class="req-action-buttons">
+                <div class="req-excel-actions">
+                  <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
+                  <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(onClickReqUpload, '엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.')">엑셀 업로드</button>
+                  <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
+                  <button class="btn btn-secondary admin-only" type="button" id="reqBtnDownloadSearch" onclick="requireAuthThen(downloadReqSearch, '검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
+                  <button class="btn btn-delete admin-only" type="button" id="reqBtnDeleteAll" onclick="requireAuthThen(onClickReqDeleteAll, '요구사항 전체 삭제는 관리자 확인 후 이용할 수 있습니다.')">전체 삭제</button>
+                </div>
+                <button class="btn btn-critical-primary admin-only" type="button" id="reqBtnAdd" onclick="requireAuthThen(onClickReqAdd, '요구사항 추가는 관리자 확인 후 이용할 수 있습니다.')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                  추가
+                </button>
               </div>
-              <button class="btn btn-critical-primary admin-only" type="button" id="reqBtnAdd" onclick="requireAuthThen(onClickReqAdd, '요구사항 추가는 관리자 확인 후 이용할 수 있습니다.')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                추가
-              </button>
             </div>
           </div>
           <input type="file" id="reqFileInput" accept=".xlsx" style="display:none" onchange="onReqFileSelected(event)">
@@ -480,17 +493,23 @@
             <a href="#requirements" class="detail-tab-btn" role="tab" aria-selected="false">카드 보기</a>
           </div>
         </div>
+        <div class="card search-filter-card" id="reqTableSearchCard">
+          <div class="filter-row" id="reqTableFilterRow">
+            <span class="filter-row-label">분류</span>
+            <select id="reqTableFilterCategory" aria-label="요구사항 분류">
+              <option value="">전체 분류</option>
+            </select>
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqTableSearchClick();}">
+          </div>
+          <div class="filter-action-row" id="reqTableFilterActionRow">
+            <button class="btn btn-search" type="button" onclick="onReqTableSearchClick()">검색</button>
+          </div>
+        </div>
         <div class="card">
           <div class="card-header req-toolbar">
-            <div class="filter-row" id="reqTableFilterRow">
-              <select id="reqTableFilterCategory" aria-label="요구사항 분류">
-                <option value="">전체 분류</option>
-              </select>
-              <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onReqTableSearchClick();}">
-              <button class="btn btn-secondary" type="button" onclick="onReqTableSearchClick()">검색</button>
-              <span class="req-count-summary" id="reqTableCountSummary"></span>
-            </div>
             <div class="req-action-row">
+              <span class="req-count-summary" id="reqTableCountSummary"></span>
               <div class="req-excel-actions">
                 <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(downloadReqTemplate, '양식 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
                 <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadAll" onclick="requireAuthThen(downloadReqAll, '전체 다운로드는 관리자 확인 후 이용할 수 있습니다.')"><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
