@@ -2974,7 +2974,6 @@
             ${bodyEmpty ? '<div class="post-view-body-empty">본문의 내용 없음</div>' : `<div class="post-view-body" id="post${postCap(type)}ViewBody"></div>`}
           </div>
           <div class="post-attach-section">
-            <div class="post-attach-title">첨부파일${_post[type].detailAttachments.length ? ` (${_post[type].detailAttachments.length}개)` : ''}</div>
             ${renderPostAttachViewList(type)}
           </div>
         </div>
