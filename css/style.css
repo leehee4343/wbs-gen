@@ -1466,7 +1466,10 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .data-grid-resize-handle:hover::after, .data-grid-resize-handle.resizing::after { background: var(--primary-blue); }
 
 /* ===================== 4.5 게시판 — 주간보고서·회의록(4단계) ===================== */
-.post-table td.post-title-cell { text-align: left; cursor: pointer; }
+/* 게시판 목록 행은 항상 한 줄로 표시(2026-12-30 사용자 결정) — 제목은 말줄임표로 자르고, 나머지 칸은 줄바꿈하지 않음 */
+.post-table { table-layout: fixed; }
+.post-table td { white-space: nowrap; }
+.post-table td.post-title-cell { text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .post-table td.post-title-cell:hover { color: var(--primary-blue); text-decoration: underline; }
 .sortable-th { cursor: pointer; user-select: none; }
 .sortable-th::after { content: '\21C5'; margin-left: 4px; font-size: 11px; color: var(--text-muted); display: inline-block; }

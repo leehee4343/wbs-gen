@@ -2819,7 +2819,7 @@
       const offset = listOffset('post-' + type);
       tbody.innerHTML = st.rows.map((r, i) => `
         <tr>
-          <td>${offset + i + 1}</td>
+          <td>${st.total - offset - i}</td>
           <td class="post-title-cell" onclick="selectPost('${type}', ${r.id})">${esc(r.title)}</td>
           <td>${r.attach_count ? r.attach_count : '-'}</td>
           <td>${fmtSavedAt(r.created_at)}</td>
