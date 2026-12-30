@@ -2948,19 +2948,14 @@
       st.viewEditor = null; // 이전 화면의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
       const box = postEl(type, 'DetailBody');
       box.innerHTML = `
-        <div class="post-detail-head">
-          <div class="post-detail-head-info">
-            <h2 class="post-detail-title">${esc(row.title)}</h2>
-            <div class="post-detail-meta">
-              <span>등록일 ${fmtSavedAt(row.created_at)}</span>
-              <span>조회수 ${row.views}</span>
-            </div>
+        <div class="post-detail-kv">
+          <div class="post-detail-kv-row">
+            <div class="kv-label">제목</div>
+            <div class="kv-value">${esc(row.title)}</div>
           </div>
-          <div class="post-detail-actions">
-            <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
-            <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
-            <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
-            <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+          <div class="post-detail-kv-row pair">
+            <div class="kv-cell"><div class="kv-label">등록일</div><div class="kv-value">${fmtSavedAt(row.created_at)}</div></div>
+            <div class="kv-cell"><div class="kv-label">조회수</div><div class="kv-value">${row.views}</div></div>
           </div>
         </div>
         <div class="post-detail-body">
@@ -2968,6 +2963,14 @@
           <div class="post-attach-section">
             <div class="post-attach-title">첨부파일${_post[type].detailAttachments.length ? ` (${_post[type].detailAttachments.length}개)` : ''}</div>
             ${renderPostAttachViewList(type)}
+          </div>
+        </div>
+        <div class="post-detail-actions">
+          <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
+          <div class="post-detail-actions-right">
+            <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
+            <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
         </div>`;
       const editor = postEnsureViewEditor(type);
@@ -2981,8 +2984,9 @@
         <div class="post-attach-actions"><button class="btn btn-secondary btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
         <ul class="post-attach-list">
           ${list.map(a => `<li>
-              <a href="#" onclick="downloadOneAttachment('${type}', ${a.id}); return false;">${esc(a.original_name)}</a>
+              <span class="post-attach-name">${esc(a.original_name)}</span>
               <span class="post-attach-size">${formatBytes(a.byte_size)}</span>
+              <button type="button" class="btn btn-secondary btn-row" onclick="downloadOneAttachment('${type}', ${a.id})">다운로드</button>
             </li>`).join('')}
         </ul>`;
     }

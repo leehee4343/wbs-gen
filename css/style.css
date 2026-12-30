@@ -1322,6 +1322,9 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .breadcrumb { display: none; }
   .toast-stack { right: 16px; left: 16px; }
   .toast { min-width: 0; max-width: none; }
+  .post-detail-kv-row.pair { flex-direction: column; }
+  .post-detail-kv-row.pair .kv-cell { border-left: 0; border-top: 1px solid #dfe6ee; }
+  .post-detail-kv-row.pair .kv-cell:first-child { border-top: 0; }
 }
 
 /* 숨김 SVG 정의(그라데이션) 컨테이너 */
@@ -1479,12 +1482,22 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-table-card { position: relative; padding-bottom: 72px; }
 .btn-fab { position: absolute; right: var(--content-card-padding); bottom: var(--content-card-padding); z-index: 5; box-shadow: var(--shadow-md); }
 
-.post-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.post-detail-head-info { min-width: 0; }
 .post-detail-title { font-size: 18px; font-weight: 700; color: var(--text-title); word-break: keep-all; }
-.post-detail-meta { font-size: 13px; color: var(--text-muted); display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
-.post-detail-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
-.post-detail-body { padding: 16px 0 0; }
+
+/* 상세정보(Key-Value) 표 — DESIGN_GUIDE.md 5.3.1·6.2.1 준수(2026-12-30) */
+.post-detail-kv { border: 1px solid #dfe6ee; border-radius: var(--radius-md); overflow: hidden; }
+.post-detail-kv-row { display: flex; border-top: 1px solid #dfe6ee; }
+.post-detail-kv-row:first-child { border-top: 0; }
+.post-detail-kv-row.pair .kv-cell { flex: 1 1 0; display: flex; border-left: 1px solid #dfe6ee; min-width: 0; }
+.post-detail-kv-row.pair .kv-cell:first-child { border-left: 0; }
+.kv-label { flex: 0 0 140px; padding: 10px 14px; background: var(--bg-subtle); color: var(--text-main); font-size: 13px; display: flex; align-items: center; min-height: 48px; }
+.kv-value { flex: 1 1 0; min-width: 0; padding: 10px 14px; background: var(--bg-white); color: var(--text-main); font-size: 13px; display: flex; align-items: center; min-height: 48px; word-break: keep-all; }
+
+.post-detail-body { padding: 24px 0 0; }
+
+/* 하단 액션 바(목록 좌측 / 메인 액션 우측) — DESIGN_GUIDE.md 6.2 준수(2026-12-30) */
+.post-detail-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
+.post-detail-actions-right { display: flex; gap: 8px; flex-wrap: wrap; }
 .post-view-body .ql-container.ql-snow { border: none; font-size: 14px; }
 .post-view-body .ql-editor { padding: 0; }
 .post-detail-empty { padding: 40px 16px; text-align: center; color: var(--text-muted); font-size: 14px; }
@@ -1495,8 +1508,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-attach-actions { margin-bottom: 8px; }
 .post-attach-list, .post-attach-edit-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .post-attach-list li, .post-attach-edit-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border-divider); border-radius: var(--radius-sm); font-size: 13px; }
-.post-attach-list a { color: var(--primary-blue); text-decoration: none; word-break: break-all; }
-.post-attach-list a:hover { text-decoration: underline; }
+.post-attach-list li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--text-sub); flex-shrink: 0; }
 .post-attach-name { word-break: break-all; }
 .post-attach-size { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .post-attach-status { font-size: 12px; color: var(--text-muted); margin-left: auto; }
