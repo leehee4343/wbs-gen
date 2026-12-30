@@ -1500,9 +1500,10 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-detail-empty { padding: 40px 16px; text-align: center; color: var(--text-muted); font-size: 14px; }
 
 .post-attach-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-divider); }
+.post-detail-body .post-attach-section { border-top: none; }
 .post-attach-title { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
 .post-attach-empty { font-size: 13px; color: var(--text-placeholder); }
-.post-attach-actions { margin-bottom: 8px; }
+.post-attach-actions { margin-bottom: 8px; text-align: right; }
 .post-attach-list, .post-attach-edit-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .post-attach-edit-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border-divider); border-radius: var(--radius-sm); font-size: 13px; }
 /* 첨부파일 표시(파일명+다운로드)·목록 버튼 — 참고 디자인 준수(2026-12-30) */
