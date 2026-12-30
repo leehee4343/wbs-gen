@@ -2305,8 +2305,8 @@
           <div class="req-field"><span class="req-field-label">변경근거</span><textarea class="form-control" id="reqFormChangeBasis">${esc(v.change_basis)}</textarea></div>
         </div>
         <div class="req-edit-actions">
-          <button class="btn btn-secondary" type="button" onclick="cancelReqForm()">취소</button>
           <button class="btn btn-critical-primary" type="button" onclick="saveReqForm(${isAdd ? 'null' : row.id})">저장</button>
+          <button class="btn btn-secondary" type="button" onclick="cancelReqForm()">취소</button>
         </div>`;
       setTimeout(() => document.getElementById('reqFormTitle')?.focus(), 30);
     }
@@ -2995,11 +2995,11 @@
       const list = _post[type].detailAttachments || [];
       if (!list.length) return '<div class="post-attach-empty">첨부파일이 없습니다.</div>';
       return `
-        <div class="post-attach-actions"><button class="btn btn-search btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
+        <div class="post-attach-actions"><button class="btn btn-secondary btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
         <ul class="post-attach-list">
           ${list.map(a => `<li>
               <span class="post-attach-name">${esc(a.original_name)}</span>
-              <button type="button" class="btn btn-secondary" onclick="downloadOneAttachment('${type}', ${a.id})">다운로드</button>
+              <button type="button" class="btn btn-secondary btn-row" onclick="downloadOneAttachment('${type}', ${a.id})">다운로드</button>
             </li>`).join('')}
         </ul>`;
     }
