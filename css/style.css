@@ -1322,9 +1322,6 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .breadcrumb { display: none; }
   .toast-stack { right: 16px; left: 16px; }
   .toast { min-width: 0; max-width: none; }
-  .post-detail-kv-row.pair { flex-direction: column; }
-  .post-detail-kv-row.pair .kv-cell { border-left: 0; border-top: 1px solid #dfe6ee; }
-  .post-detail-kv-row.pair .kv-cell:first-child { border-top: 0; }
 }
 
 /* 숨김 SVG 정의(그라데이션) 컨테이너 */
@@ -1488,8 +1485,6 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .post-detail-kv { border: 1px solid #dfe6ee; border-radius: var(--radius-md); overflow: hidden; }
 .post-detail-kv-row { display: flex; border-top: 1px solid #dfe6ee; }
 .post-detail-kv-row:first-child { border-top: 0; }
-.post-detail-kv-row.pair .kv-cell { flex: 1 1 0; display: flex; border-left: 1px solid #dfe6ee; min-width: 0; }
-.post-detail-kv-row.pair .kv-cell:first-child { border-left: 0; }
 .kv-label { flex: 0 0 140px; padding: 10px 14px; background: var(--bg-subtle); color: var(--text-main); font-size: 13px; display: flex; align-items: center; min-height: 48px; }
 .kv-value { flex: 1 1 0; min-width: 0; padding: 10px 14px; background: var(--bg-white); color: var(--text-main); font-size: 13px; display: flex; align-items: center; min-height: 48px; word-break: keep-all; }
 

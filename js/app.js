@@ -2953,9 +2953,13 @@
             <div class="kv-label">제목</div>
             <div class="kv-value">${esc(row.title)}</div>
           </div>
-          <div class="post-detail-kv-row pair">
-            <div class="kv-cell"><div class="kv-label">등록일</div><div class="kv-value">${fmtSavedAt(row.created_at)}</div></div>
-            <div class="kv-cell"><div class="kv-label">조회수</div><div class="kv-value">${row.views}</div></div>
+          <div class="post-detail-kv-row">
+            <div class="kv-label">등록일</div>
+            <div class="kv-value">${fmtSavedAt(row.created_at)}</div>
+          </div>
+          <div class="post-detail-kv-row">
+            <div class="kv-label">조회수</div>
+            <div class="kv-value">${row.views}</div>
           </div>
         </div>
         <div class="post-detail-body">
