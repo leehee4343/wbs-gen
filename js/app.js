@@ -2979,7 +2979,7 @@
           </div>
         </div>
         <div class="post-detail-actions">
-          <button class="btn btn-secondary btn-row" type="button" onclick="backToPostList('${type}')">목록</button>
+          <button class="btn btn-secondary" type="button" onclick="backToPostList('${type}')">목록</button>
           <div class="post-detail-actions-right">
             <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
             <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
@@ -3000,8 +3000,7 @@
         <ul class="post-attach-list">
           ${list.map(a => `<li>
               <span class="post-attach-name">${esc(a.original_name)}</span>
-              <span class="post-attach-size">${formatBytes(a.byte_size)}</span>
-              <button type="button" class="btn btn-secondary btn-row" onclick="downloadOneAttachment('${type}', ${a.id})">다운로드</button>
+              <button type="button" class="btn btn-secondary" onclick="downloadOneAttachment('${type}', ${a.id})">다운로드</button>
             </li>`).join('')}
         </ul>`;
     }
