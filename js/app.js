@@ -2943,10 +2943,17 @@
       return st.viewEditor;
     }
 
+    function postBodyIsEmpty(delta) {
+      const ops = delta && delta.ops;
+      if (!ops || !ops.length) return true;
+      return ops.every(op => typeof op.insert === 'string' && op.insert.trim() === '');
+    }
+
     function renderPostView(type, row) {
       const st = _post[type];
       st.viewEditor = null; // 이전 화면의 Quill 인스턴스는 DOM과 함께 버려지므로 새로 만든다
       const box = postEl(type, 'DetailBody');
+      const bodyEmpty = postBodyIsEmpty(row.body_delta);
       box.innerHTML = `
         <div class="post-detail-kv">
           <div class="post-detail-kv-row">
@@ -2963,7 +2970,9 @@
           </div>
         </div>
         <div class="post-detail-body">
-          <div class="post-view-body" id="post${postCap(type)}ViewBody"></div>
+          <div class="post-view-body-box">
+            ${bodyEmpty ? '<div class="post-view-body-empty">본문의 내용 없음</div>' : `<div class="post-view-body" id="post${postCap(type)}ViewBody"></div>`}
+          </div>
           <div class="post-attach-section">
             <div class="post-attach-title">첨부파일${_post[type].detailAttachments.length ? ` (${_post[type].detailAttachments.length}개)` : ''}</div>
             ${renderPostAttachViewList(type)}
@@ -2977,8 +2986,10 @@
             <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
         </div>`;
-      const editor = postEnsureViewEditor(type);
-      if (editor) editor.setContents(row.body_delta && row.body_delta.ops ? row.body_delta : { ops: [{ insert: '\n' }] });
+      if (!bodyEmpty) {
+        const editor = postEnsureViewEditor(type);
+        if (editor) editor.setContents(row.body_delta);
+      }
     }
 
     function renderPostAttachViewList(type) {
