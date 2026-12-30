@@ -2995,7 +2995,7 @@
       const list = _post[type].detailAttachments || [];
       if (!list.length) return '<div class="post-attach-empty">첨부파일이 없습니다.</div>';
       return `
-        <div class="post-attach-actions"><button class="btn btn-secondary btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
+        <div class="post-attach-actions"><button class="btn btn-search btn-row" type="button" onclick="downloadAllAttachments('${type}')">전체 다운로드</button></div>
         <ul class="post-attach-list">
           ${list.map(a => `<li>
               <span class="post-attach-name">${esc(a.original_name)}</span>
