@@ -2980,9 +2980,9 @@
         <div class="post-detail-actions">
           <button class="btn btn-secondary" type="button" onclick="backToPostList('${type}')">목록</button>
           <div class="post-detail-actions-right">
-            <button class="btn btn-secondary btn-row" type="button" onclick="printPage(false)">인쇄</button>
-            <button class="btn btn-secondary btn-row admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
-            <button class="btn btn-delete btn-row admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
+            <button class="btn btn-secondary" type="button" onclick="printPage(false)">인쇄</button>
+            <button class="btn btn-secondary admin-only" type="button" onclick="requireAuthThen(function(){ startPostEdit('${type}'); }, '${POST_BOARD_LABEL[type]} 수정은 관리자 확인 후 이용할 수 있습니다.')">수정</button>
+            <button class="btn btn-delete admin-only" type="button" onclick="requireAuthThen(function(){ onClickPostDelete('${type}'); }, '${POST_BOARD_LABEL[type]} 삭제는 관리자 확인 후 이용할 수 있습니다.')">삭제</button>
           </div>
         </div>`;
       if (!bodyEmpty) {
