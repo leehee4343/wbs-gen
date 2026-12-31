@@ -1,3 +1,11 @@
+    // COR-003: 모듈 업무 로직과 기존 화면의 임시 연결부. 8단계에서 전역 어댑터를 제거합니다.
+    let _wbsParser = null;
+    function getWbsParser() {
+      return _wbsParser || (_wbsParser = WbsDomain.wbsParser.createWbsParser({
+        decodeRange: XLSX.utils.decode_range, sheetToJson: XLSX.utils.sheet_to_json
+      }));
+    }
+
     /* ===================== 프로젝트 전역 상태 ===================== */
     let _currentProject = null; // { id, name, description, start_date, end_date }
     const GEN_PROJECT_KEY = 'WBS_GEN_CURRENT_PROJECT_ID';
@@ -177,16 +185,16 @@
 
 
     /* ===================== 날짜 유틸 ===================== */
-    function parseDate(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
-    function fmt(d) { if (!d) return '-'; const y = d.getFullYear(), m = ('0' + (d.getMonth() + 1)).slice(-2), dd = ('0' + d.getDate()).slice(-2); return `${y}-${m}-${dd}`; }
+    function parseDate(s) { return WbsDomain.date.parseDate(s); }
+    function fmt(d) { return WbsDomain.date.fmt(d); }
     // 화면 표시용 날짜 (가이드 7장: YYYY.MM.DD). 저장·비교용 값은 fmt()의 YYYY-MM-DD를 그대로 사용합니다.
-    function fmtDot(v) { const s = v instanceof Date ? fmt(v) : (v || ''); return s ? s.replace(/-/g, '.') : '-'; }
+    function fmtDot(v) { return WbsDomain.date.fmtDot(v); }
     // 화면 읽기용 날짜는 가이드 7장 YYYY.MM.DD(기간은 "YYYY.MM.DD ~ YYYY.MM.DD") — 예전 m/d(요일) 표기 대체(UI-01)
-    function fmtShort(d) { return d ? fmtDot(d) : '-'; }
+    function fmtShort(d) { return WbsDomain.date.fmtShort(d); }
     // 엑셀·사용자 입력값을 화면에 넣을 때 HTML 태그로 해석되지 않고 글자 그대로 보이게 함(DF-001)
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-    function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-    function startOfDay(d) { const r = new Date(d); r.setHours(0, 0, 0, 0); return r; }
+    function addDays(d, n) { return WbsDomain.date.addDays(d, n); }
+    function startOfDay(d) { return WbsDomain.date.startOfDay(d); }
 
     // 공정률 막대 공통 형태: 막대 + 오른쪽 비율. tone: is-delay(빨강) / is-done(초록) / 없으면 파랑
     function progressBarHtml(percent, tone = '', text = `${percent}%`) {
@@ -194,7 +202,7 @@
     }
 
     // 상태별 막대 색 — 예정은 범례·배지와 같은 회색 계열(DF-025)
-    function hasActualValue(t) { return t.hasActual !== false && t.actualProgress !== undefined && t.actualProgress !== null; }
+    function hasActualValue(t) { return WbsDomain.schedule.hasActualValue(t); }
 
     function statusBarTone(st) { return { delay: 'is-delay', done: 'is-done', upcoming: 'is-upcoming' }[st] || ''; }
     function groupBarTone(delay, done, progress, total) {
@@ -203,46 +211,20 @@
       return done === 0 && progress === 0 ? 'is-upcoming' : '';
     }
 
-    function getWeekRange(date) {
-      const d = startOfDay(date);
-      const day = d.getDay();
-      const diffToMon = (day === 0 ? -6 : 1 - day);
-      const mon = addDays(d, diffToMon);
-      const sun = addDays(mon, 6);
-      return [mon, sun];
-    }
+    function getWeekRange(date) { return WbsDomain.date.getWeekRange(date); }
 
     let TODAY = startOfDay(parseDate(DEFAULT_WBS_TODAY));
 
-    function rangesOverlap(s1, e1, s2, e2) { return s1 <= e2 && s2 <= e1; }
+    function rangesOverlap(s1, e1, s2, e2) { return WbsDomain.date.rangesOverlap(s1, e1, s2, e2); }
 
-    function isDone(t) {
-      // 완료 여부는 실적 시트의 공정율 100%만 기준으로 삼습니다.
-      // 계획 시트의 진척율/K열/N열, 실적 시트의 상태/완료일은 공정율 100%를 대체하지 않습니다.
-      return t.hasActual && t.actualProgress >= 100;
-    }
+    function isDone(t) { return WbsDomain.schedule.isDone(t); }
 
-    function delayDays(t) {
-      const end = parseDate(t.end);
-      if (!end || isDone(t)) return 0;
-      const diff = Math.round((TODAY - end) / 86400000);
-      return diff > 0 ? diff : 0;
-    }
+    function delayDays(t) { return WbsDomain.schedule.delayDays(t, TODAY); }
 
-    function isDelayByDate(t) {
-      const end = parseDate(t.end);
-      // 기준일 당일 마감 업무는 "진행중"으로 처리 (당일 자정 이후로 넘겨야 지연)
-      return !!(end && !isDone(t) && TODAY > end);
-    }
+    function isDelayByDate(t) { return WbsDomain.schedule.isDelayByDate(t, TODAY); }
 
-    function taskStatus(t) {
-      if (isDone(t)) return 'done';
-      if (isDelayByDate(t)) return 'delay';
-      const start = parseDate(t.start), end = parseDate(t.end);
-      if (start && start <= TODAY && (!end || end >= TODAY)) return 'progress';
-      return 'upcoming';
-    }
-    const STATUS_LABEL = { done: '완료', delay: '지연', progress: '진행중', upcoming: '예정' };
+    function taskStatus(t) { return WbsDomain.schedule.taskStatus(t, TODAY); }
+    const STATUS_LABEL = WbsDomain.schedule.STATUS_LABEL;
 
     /* ===================== 렌더링 ===================== */
     function badgeHtml(st) { return `<span class="badge ${st}">${STATUS_LABEL[st]}</span>`; }
@@ -305,15 +287,7 @@
   </div>`;
     }
 
-    function groupByPhase(list) {
-      const map = new Map();
-      list.forEach(t => {
-        const key = t.phase || '기타';
-        if (!map.has(key)) map.set(key, []);
-        map.get(key).push(t);
-      });
-      return map;
-    }
+    function groupByPhase(list) { return WbsDomain.schedule.groupByPhase(list); }
 
     // keepOrder: 넘겨받은 순서를 유지(지연 업무는 BR-09 심각도 순, DF-004). 그 외 목록은 묶음 안을 시작일 순으로 정렬
     // 일정 화면의 업무 목록은 페이징 없이 전체를 한 번에 표시
@@ -333,57 +307,16 @@
       container.innerHTML = html;
     }
 
-    function getTasksInRange(rangeStart, rangeEnd, excludeUpcoming = false) {
-      return WBS_DATA.filter(t => {
-        if (isDone(t)) return false;
-        const st = taskStatus(t);
-        if (excludeUpcoming && st === 'upcoming') return false;
-        const s = parseDate(t.start), e = parseDate(t.end);
-        if (!s || !e) return false;
-        return rangesOverlap(s, e, rangeStart, rangeEnd);
-      });
-    }
+    function getTasksInRange(rangeStart, rangeEnd, excludeUpcoming = false) { return WbsDomain.schedule.getTasksInRange(WBS_DATA, TODAY, rangeStart, rangeEnd, excludeUpcoming); }
 
-    function getThisWeekWorkTasks(rangeStart, rangeEnd) {
-      return WBS_DATA.filter(t => {
-        const start = parseDate(t.start), end = parseDate(t.end);
-        if (!start || !end) return false;
-
-        // 완료 업무는 실제 완료일(없으면 계획 완료일)을 기준으로 금주 실적으로 포함합니다.
-        if (isDone(t)) {
-          const completedOn = parseDate(t.actual_end) || end;
-          return completedOn >= rangeStart && completedOn <= rangeEnd;
-        }
-
-        // 미완료 업무는 금주 일정과 겹치면서 이미 시작된 진행·지연 업무만 포함합니다.
-        return taskStatus(t) !== 'upcoming' && rangesOverlap(start, end, rangeStart, rangeEnd);
-      });
-    }
+    function getThisWeekWorkTasks(rangeStart, rangeEnd) { return WbsDomain.schedule.getThisWeekWorkTasks(WBS_DATA, TODAY, rangeStart, rangeEnd); }
 
     // 가중치 반영 평균 진척율 — 단계별 현황과 WBS 전체 일정 트리가 같은 계산을 쓰도록 한 곳에 둠(IR-03)
-    function weightedProgress(tasks) {
-      const totalW = tasks.reduce((s, t) => s + (t.weight || 0), 0) || 1;
-      return Math.round(tasks.reduce((s, t) => s + (t.weight || 0) * t.progress, 0) / totalW);
-    }
+    function weightedProgress(tasks) { return WbsDomain.schedule.weightedProgress(tasks); }
 
-    function hasProgressGap(t) {
-      return t.actualProgress !== undefined && t.actualProgress < t.progress;
-    }
+    function hasProgressGap(t) { return WbsDomain.schedule.hasProgressGap(t); }
 
-    function getDelayTasks() {
-      return WBS_DATA.filter(t => {
-        if (isDone(t)) return false;
-        if (isDelayByDate(t)) return true;                                      // 계획완료일 초과
-        if (taskStatus(t) === 'progress' && hasProgressGap(t)) return true;     // 실적 미달
-        return false;
-      }).sort((a, b) => {
-        const ddA = delayDays(a), ddB = delayDays(b);
-        if (ddA !== ddB) return ddB - ddA;                                       // 일정 지연 먼저
-        const gapA = (a.progress - (a.actualProgress ?? a.progress));
-        const gapB = (b.progress - (b.actualProgress ?? b.progress));
-        return gapB - gapA;                                                      // 갭 큰 순
-      });
-    }
+    function getDelayTasks() { return WbsDomain.schedule.getDelayTasks(WBS_DATA, TODAY); }
 
     function renderDashboardPreview(container, list, max, emptyMsg, sortFn) {
       if (list.length === 0) {
@@ -549,31 +482,9 @@
     function renderAllTable() { renderWbsTree(); }
 
     /* 계획 공정율: 오늘 기준으로 시작했어야 할 TASK 비중 (경과일 기준 선형 계획 진도) */
-    function calcPlanRate() {
-      const totalW = WBS_DATA.reduce((s, t) => s + (t.weight || 0), 0) || 1;
-      let acc = 0;
-      WBS_DATA.forEach(t => {
-        const s = parseDate(t.start), e = parseDate(t.end);
-        const w = t.weight || 0;
-        if (!s || !e) return;
-        if (TODAY >= e) { acc += w; }
-        else if (TODAY >= s) {
-          const span = (e - s) / 86400000 + 1;
-          const passed = (TODAY - s) / 86400000 + 1;
-          acc += w * Math.min(1, passed / span);
-        }
-      });
-      return acc / totalW * 100;
-    }
+    function calcPlanRate() { return WbsDomain.schedule.calcPlanRate(WBS_DATA, TODAY); }
     /* 실적 공정율: 가중치 * 실적 진척율 (실적 시트 없으면 계획 진척율 사용) */
-    function calcActualRate() {
-      const totalW = WBS_DATA.reduce((s, t) => s + (t.weight || 0), 0) || 1;
-      const acc = WBS_DATA.reduce((s, t) => {
-        const prog = (t.actualProgress !== undefined ? t.actualProgress : t.progress) / 100;
-        return s + (t.weight || 0) * prog;
-      }, 0);
-      return acc / totalW * 100;
-    }
+    function calcActualRate() { return WbsDomain.schedule.calcActualRate(WBS_DATA); }
 
     function renderAll() {
       const [wMon, wSun] = getWeekRange(TODAY);
@@ -1376,9 +1287,7 @@
       // 이전 버전에서 저장한 3개 항목 설정도 계속 사용할 수 있게 둡니다.
       return !!(c.publicKey && c.serviceId && c.templateId);
     }
-    function isValidEmail(value) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
-    }
+    function isValidEmail(value) { return WbsDomain.validation.isValidEmail(value); }
     function saveEjsConfig() {
       const pub = document.getElementById('ejsPublicKey').value.trim();
       const svc = document.getElementById('ejsServiceId').value.trim();
@@ -1472,9 +1381,7 @@
     }
 
     // EmailJS 동적 변수 전체 용량(50KB) 제한 — 발송 전 점검용으로 분리(단위 테스트 대상)
-    function emailjsPayloadExceedsLimit(payload) {
-      return new TextEncoder().encode(JSON.stringify(payload)).length > 50000;
-    }
+    function emailjsPayloadExceedsLimit(payload) { return WbsDomain.report.emailjsPayloadExceedsLimit(payload); }
 
     function sendViaEmailJS(toEmails, ccEmails, subject, body, bodyHtml) {
       const cfg = getEjsConfig();
@@ -1548,118 +1455,16 @@
     }
 
     /* ===================== 엑셀 업로드 / 파싱 ===================== */
-    function excelDateToStr(v) {
-      if (v instanceof Date) {
-        // SheetJS가 생성한 날짜 객체가 미세한 시간 연산 오차로 자정 경계선(KST 23:59:08 등)에 걸려 하루 밀리는 현상을 방지하기 위해 12시간 오프셋을 더합니다.
-        const offsetDate = new Date(v.getTime() + 12 * 60 * 60 * 1000);
-        const y = offsetDate.getFullYear(), m = ('0' + (offsetDate.getMonth() + 1)).slice(-2), d = ('0' + offsetDate.getDate()).slice(-2);
-        return `${y}-${m}-${d}`;
-      }
-      // Excel 시리얼 숫자 → 날짜 변환 (Excel epoch: 1899-12-30 기준, 1900 윤년 버그 포함)
-      if (typeof v === 'number' && v > 1 && v < 100000) {
-        const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
-        const y = d.getUTCFullYear(), mm = ('0' + (d.getUTCMonth() + 1)).slice(-2), dd = ('0' + d.getUTCDate()).slice(-2);
-        return `${y}-${mm}-${dd}`;
-      }
-      // 문자열 날짜 (예: "2026-06-18")
-      if (typeof v === 'string') {
-        const m = v.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/);
-        if (m) return `${m[1]}-${('0'+m[2]).slice(-2)}-${('0'+m[3]).slice(-2)}`;
-      }
-      return null;
-    }
+    function excelDateToStr(v) { return WbsDomain.wbsParser.excelDateToStr(v); }
 
     // 시트의 사용 범위가 A1이 아닌 곳(빈 A열·빈 1행)에서 시작해도 셀 위치가 밀리지 않도록 A1부터 읽음(DF-006)
     // 양식의 위치는 "TASK" 머리글 셀로 찾음: 머리글 행 = 9행, TASK 열 = D열이 되도록 기준점을 옮겨 반환.
     // 머리글이 없으면 사용 범위 시작을 기준점으로 사용(운영 양식은 B2부터 시작, DF-009)
-    function sheetRows(sheet, origin) {
-      if (!sheet || !sheet['!ref']) return { rows: [], origin: null };
-      const range = XLSX.utils.decode_range(sheet['!ref']);
-      const start = { r: range.s.r, c: range.s.c };
-      range.s.r = 0; range.s.c = 0;
-      const abs = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null, range });
-      if (!origin) {
-        origin = start;
-        outer: for (let r = 0; r < Math.min(abs.length, 30); r++) {
-          const row = abs[r] || [];
-          for (let c = 0; c < row.length; c++) {
-            if (typeof row[c] === 'string' && row[c].trim().toUpperCase() === 'TASK' && r >= 8 && c >= 3) {
-              origin = { r: r - 8, c: c - 3 };
-              break outer;
-            }
-          }
-        }
-      }
-      return { rows: abs.slice(origin.r).map(row => (row || []).slice(origin.c)), origin };
-    }
+    function sheetRows(sheet, origin) { return getWbsParser().sheetRows(sheet, origin); }
 
-    function oneLine(v) { return String(v).replace(/\s*\r?\n\s*/g, ' ').trim(); }
+    function oneLine(v) { return WbsDomain.wbsParser.oneLine(v); }
 
-    function parseWbsWorkbook(workbook) {
-      const planName = workbook.SheetNames.find(n => n.includes('계획')) || workbook.SheetNames[0];
-      const actName  = workbook.SheetNames.find(n => n.includes('실적') || n.includes('실행'));
-
-      const ws   = workbook.Sheets[planName];
-      const plan = sheetRows(ws);
-      const rows = plan.rows;
-
-      // 실적 시트 (없으면 null). 실적 시트에 머리글이 없으면 계획 시트와 같은 위치로 읽음(DF-009)
-      let actRows = null;
-      if (actName) {
-        const act = sheetRows(workbook.Sheets[actName]);
-        const hasHeader = (act.rows[8] || []).some(v => typeof v === 'string' && v.trim().toUpperCase() === 'TASK');
-        actRows = hasHeader ? act.rows : sheetRows(workbook.Sheets[actName], plan.origin).rows;
-      }
-
-      // 아래 행·열 번호는 sheetRows 기준점(TASK 머리글 = 9행 D열) 기준
-      // row[5][3] = "Today" 레이블, row[5][4] = 기준일 날짜
-      const todayCell = (rows[5] || [])[4];
-      const todayStr = excelDateToStr(todayCell) || null;
-
-      const data = [];
-      let curPhase = null, curActivity = null;
-      for (let r = 9; r < rows.length; r++) {
-        const row = rows[r] || [];
-        const phase       = row[1];   // B열: 단계
-        const activity    = row[2];   // C열: 활동
-        const task        = row[3];   // D열: TASK
-        const weight      = row[4];   // E열: 가중치
-        const deliverable = row[5];   // F열: 산출물
-        const progress    = row[6];   // G열: 계획 진척율 (0~1)
-        const start       = row[11];  // L열: 시작
-        const end         = row[12];  // M열: 계획완료
-
-        // 셀 안 줄바꿈(엑셀 Alt+Enter는 \n, 일부 파일은 \r\n)을 공백 하나로 바꿈 — 보고 텍스트가 줄에서 끊기지 않게(DF-020)
-        if (phase)    curPhase    = oneLine(phase);
-        if (activity) curActivity = oneLine(activity);
-        if (!task || typeof task !== 'string') continue;
-
-        // 실적 시트에서 동일 행 진척율 읽기
-        const actRow = actRows ? (actRows[r] || []) : [];
-        const actProg = actRow[6];
-        const actStatus = actRow[10];  // 실적 시트 K열: 진행상태
-        const actEnd = actRow[13];     // 실적 시트 N열: 실제완료
-        const hasActual = typeof actProg === 'number';
-        const planProgress   = Math.round((typeof progress === 'number' ? progress : 0) * 100);
-        const actualProgress = hasActual
-          ? Math.round(actProg * 100)
-          : planProgress;   // 실적 시트 없으면 계획과 동일
-
-        data.push({
-          phase: curPhase, activity: curActivity, task: oneLine(task),
-          weight: typeof weight === 'number' ? weight : 0,
-          deliverable: deliverable ? oneLine(deliverable) : '',
-          progress: planProgress,
-          actualProgress,
-          hasActual,
-          status: typeof actStatus === 'number' ? actStatus : 0,
-          start: excelDateToStr(start),
-          end: excelDateToStr(end),
-          actual_end: excelDateToStr(actEnd)
-        });
-      }
-      return { tasks: data, todayStr };
-    }
+    function parseWbsWorkbook(workbook) { return getWbsParser().parseWbsWorkbook(workbook); }
 
     // WBS 업데이트 하단 목록: DB에 저장된 파일 전체 + 이번 접속의 저장 전·실패 건(DF-023)
     const _uploadSession = [];   // 아직 DB에 없는 건만 화면에 남김(저장되면 DB 행으로 대체)
@@ -1670,11 +1475,7 @@
       renderUploadHistory();
     }
 
-    function fmtDateTime(value) {
-      const d = new Date(value);
-      if (!value || isNaN(d)) return '-';
-      return fmtDot(startOfDay(d)) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    }
+    function fmtDateTime(value) { return WbsDomain.date.fmtDateTime(value); }
 
     function uploadHistoryRow(time, fileName, count, badge, action = '-') {
       return `<tr><td>${time}</td><td>${esc(fileName)}</td><td>${count}</td><td>${badge}</td><td>${action}</td></tr>`;
@@ -1847,9 +1648,9 @@
     /* ===================== 요구사항 명세서(3단계) ===================== */
     // 설계서(02_개발명세서) 서식과 실제 RFP 템플릿 모두 "수행방안(개발방안)"·"변경근거(회의록 등)"로 괄호 설명이 붙어 있다.
     // 괄호 없는 이름으로만 일치시키면 정상 템플릿 업로드가 전부 "헤더가 양식과 다릅니다"로 거부된다(DF-041).
-    const REQ_HEADER = ['No', '고유번호', '요구사항 분류', '요구사항 명칭', '요구사항 정의', '세부내용', '수행방안(개발방안)', '변경내역', '변경근거(회의록 등)'];
+    const REQ_HEADER = WbsDomain.requirements.REQ_HEADER;
     const REQ_COL_WIDTHS = [3.625, 8.75, 17.5, 26, 30, 60.625, 60.625, 50.625, 30];
-    const REQ_CATEGORY_EXTRA = '추가 요구사항';
+    const REQ_CATEGORY_EXTRA = WbsDomain.requirements.REQ_CATEGORY_EXTRA;
 
     let _reqAll = [];              // 현재 프로젝트의 요구사항 전체(정렬순)
     let _reqRevision = null;       // wbs_gen_requirement_sets.revision(전체 교체 충돌 감지용)
@@ -1873,7 +1674,7 @@
       };
     }
     function reqFindById(id) { return _reqAll.find(r => r.id === id); }
-    function reqSafeFileName(name) { return String(name || '').replace(/[\\/:*?"<>|]/g, '_'); }
+    function reqSafeFileName(name) { return WbsDomain.requirements.reqSafeFileName(name); }
 
     async function reqLoadForProject(projectId) {
       const token = ++_reqLoadToken;
@@ -1898,11 +1699,7 @@
       });
       return seen;
     }
-    function reqMatchesKeyword(r, kw) {
-      if (!kw) return true;
-      const hay = [r.code, r.title, r.definition, r.details, r.approach, r.change_note, r.change_basis].join(' ').toLowerCase();
-      return hay.includes(kw.toLowerCase());
-    }
+    function reqMatchesKeyword(r, kw) { return WbsDomain.requirements.reqMatchesKeyword(r, kw); }
     // B(고유번호)·D~I(명칭~변경근거) 통합검색과 C(분류) 필터의 교집합(가이드 R2)
     function reqFilteredList() {
       const kw = _reqKeyword.trim();
@@ -2247,17 +2044,8 @@
       renderReqDetail();
     }
     // EXR 코드 제안: 기존 EXR-nnn 중 가장 큰 수 + 1, 3자리로 맞춤(가이드 R3)
-    function reqNextExrCode() {
-      let max = 0;
-      _reqAll.forEach(r => {
-        const m = /^EXR-(\d+)$/i.exec((r.code || '').trim());
-        if (m) max = Math.max(max, parseInt(m[1], 10));
-      });
-      return 'EXR-' + String(max + 1).padStart(3, '0');
-    }
-    function reqBlankForm() {
-      return { code: reqNextExrCode(), category: REQ_CATEGORY_EXTRA, title: '', definition: '', details: '', approach: '', change_note: '', change_basis: '' };
-    }
+    function reqNextExrCode() { return WbsDomain.requirements.reqNextExrCode(_reqAll); }
+    function reqBlankForm() { return WbsDomain.requirements.reqBlankForm(_reqAll); }
     function reqReadForm() {
       return {
         code: document.getElementById('reqFormCode').value.trim(),
@@ -2402,57 +2190,10 @@
       input.click();
     }
 
-    function parseReqWorkbookRows(wb) {
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
-    }
+    function parseReqWorkbookRows(wb) { return WbsDomain.requirements.parseReqWorkbookRows(wb, XLSX.utils.sheet_to_json); }
 
     // 업로드 행 검증: 헤더 일치, 빈 파일, 필수값 누락, 고유번호 중복, No 순서 오류를 모두 모아 보고(V09~V11)
-    function validateReqUploadRows(rows) {
-      const errors = [];
-      if (!rows || !rows.length) { errors.push({ row: '-', code: '-', col: '-', reason: '빈 파일입니다.' }); return { errors, parsed: [] }; }
-      const headerIdx = rows.findIndex(r => REQ_HEADER.every((h, i) => String(r[i] ?? '').trim() === h));
-      if (headerIdx === -1) {
-        errors.push({ row: '-', code: '-', col: '-', reason: `헤더가 양식과 다릅니다. (${REQ_HEADER.join(', ')} 순서여야 합니다)` });
-        return { errors, parsed: [] };
-      }
-      // 끝부분의 완전히 빈 행(엑셀 사용 범위 꼬리)만 건너뛰고, 중간 빈 행은 오류로 집계함(V11)
-      let lastDataIdx = rows.length - 1 - headerIdx - 1;
-      while (lastDataIdx >= 0 && !rows[headerIdx + 1 + lastDataIdx].some(c => String(c ?? '').trim() !== '')) lastDataIdx--;
-      const dataRows = rows.slice(headerIdx + 1, headerIdx + 1 + lastDataIdx + 1);
-      if (!dataRows.length) { errors.push({ row: '-', code: '-', col: '-', reason: '데이터 행이 없습니다.' }); return { errors, parsed: [] }; }
-
-      const parsed = []; const seenCodes = new Map();
-      dataRows.forEach((r, i) => {
-        const rowNum = i + 1;
-        if (!r.some(c => String(c ?? '').trim() !== '')) {
-          errors.push({ row: rowNum, code: '-', col: '-', reason: '모든 항목이 비어 있는 행입니다.' });
-          return;
-        }
-        const no = String(r[0] ?? '').trim();
-        const code = String(r[1] ?? '').trim();
-        const category = String(r[2] ?? '').trim();
-        const title = String(r[3] ?? '').trim();
-        const definition = String(r[4] ?? '').trim();
-        const details = String(r[5] ?? '').trim();
-        const approach = String(r[6] ?? '').trim();
-        const change_note = String(r[7] ?? '').trim();
-        const change_basis = String(r[8] ?? '').trim();
-
-        if (String(rowNum) !== no) errors.push({ row: rowNum, code: code || '-', col: 'No', reason: `No가 순서(${rowNum})와 다릅니다.` });
-        if (!code) errors.push({ row: rowNum, code: '-', col: '고유번호', reason: '고유번호가 비어 있습니다.' });
-        if (!category) errors.push({ row: rowNum, code: code || '-', col: '요구사항 분류', reason: '요구사항 분류가 비어 있습니다.' });
-        if (!title) errors.push({ row: rowNum, code: code || '-', col: '요구사항 명칭', reason: '요구사항 명칭이 비어 있습니다.' });
-        if (code) {
-          const key = code.toLowerCase();
-          if (seenCodes.has(key)) errors.push({ row: rowNum, code, col: '고유번호', reason: `${rowNum}행과 ${seenCodes.get(key)}행의 고유번호가 중복됩니다.` });
-          else seenCodes.set(key, rowNum);
-        }
-        const isExtra = category === REQ_CATEGORY_EXTRA && /^EXR-\d+$/i.test(code);
-        parsed.push({ code, category, title, definition, details, approach, change_note, change_basis, sort_order: rowNum, is_extra: isExtra });
-      });
-      return { errors, parsed };
-    }
+    function validateReqUploadRows(rows) { return WbsDomain.requirements.validateReqUploadRows(rows); }
 
     async function onReqFileSelected(event) {
       const file = event.target.files[0];
@@ -2618,14 +2359,14 @@
     const ATTACH_BUCKET = 'wbs-gen-attachments';
     const ATTACH_MAX_BYTES = 20 * 1024 * 1024; // 확인 필요 — 대시보드 전역 한도 확인 후 100MB로 상향 예정
     const ATTACH_MAX_COUNT = 10;
-    const ATTACH_ALLOWED_EXT = ['hwp', 'hwpx', 'docx', 'xlsx', 'pptx', 'pdf', 'zip', 'jpg', 'jpeg', 'png'];
+    const ATTACH_ALLOWED_EXT = WbsDomain.validation.ATTACH_ALLOWED_EXT;
     const _post = { weekly: postBlankState(), minutes: postBlankState() };
 
     function postCap(type) { return type === 'weekly' ? 'Weekly' : 'Minutes'; }
     function postEl(type, suffix) { return document.getElementById('post' + postCap(type) + suffix); }
 
     // PostgREST or() 필터 문자열 안에서 쉼표·괄호·역슬래시는 조건 구분자로 해석되므로 리터럴로 이스케이프
-    function postEscapeOrFilter(s) { return String(s).replace(/[\\,()]/g, c => '\\' + c); }
+    function postEscapeOrFilter(s) { return WbsDomain.validation.postEscapeOrFilter(s); }
 
     // 조회기간(등록일)·키워드 검색 구분(제목/제목+내용)·정렬까지 함께 반영(2026-12-28 게시판 검색·목록 구조 확장)
     const POST_SORTABLE_FIELDS = ['title', 'created_at', 'views'];
@@ -2724,14 +2465,9 @@
       return data || [];
     }
 
-    function attachExt(name) { const m = /\.([a-z0-9]+)$/i.exec(String(name || '').trim()); return m ? m[1].toLowerCase() : ''; }
-    function attachIsAllowed(file) { return ATTACH_ALLOWED_EXT.includes(attachExt(file.name)); }
-    function formatBytes(n) {
-      if (n == null) return '-';
-      if (n < 1024) return n + 'B';
-      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + 'KB';
-      return (n / 1024 / 1024).toFixed(1) + 'MB';
-    }
+    function attachExt(name) { return WbsDomain.validation.attachExt(name); }
+    function attachIsAllowed(file) { return WbsDomain.validation.attachIsAllowed(file); }
+    function formatBytes(n) { return WbsDomain.validation.formatBytes(n); }
     async function attachUploadFile(projectId, file) {
       const client = getSupabaseClient();
       // 원본 파일명(한글·공백·괄호 등)을 그대로 object key에 쓰면 Storage가 "Invalid key"로 거부한다.
@@ -2943,11 +2679,7 @@
       return st.viewEditor;
     }
 
-    function postBodyIsEmpty(delta) {
-      const ops = delta && delta.ops;
-      if (!ops || !ops.length) return true;
-      return ops.every(op => typeof op.insert === 'string' && op.insert.trim() === '');
-    }
+    function postBodyIsEmpty(delta) { return WbsDomain.validation.postBodyIsEmpty(delta); }
 
     function renderPostView(type, row) {
       const st = _post[type];
@@ -3517,17 +3249,9 @@
 
     /* ===================== 프로젝트 구성원 관리 ===================== */
     /* 연락처 공통 규격: 휴대폰 번호를 숫자만 입력해도 010-1234-5678 형식으로 저장·표시 */
-    function isValidMobile(value) {
-      return /^(010\d{8}|01[16789]\d{7,8})$/.test(String(value ?? '').replace(/[\s-]/g, ''));
-    }
+    function isValidMobile(value) { return WbsDomain.validation.isValidMobile(value); }
 
-    function formatMobile(value) {
-      const raw = String(value ?? '').trim();
-      const digits = raw.replace(/\D/g, '');
-      if (digits.length === 11 && digits.startsWith('01')) return digits.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
-      if (digits.length === 10 && digits.startsWith('01')) return digits.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
-      return raw;
-    }
+    function formatMobile(value) { return WbsDomain.validation.formatMobile(value); }
 
     function toggleMemberForm(editData) {
       const panel = document.getElementById('memberFormPanel');
@@ -3784,10 +3508,7 @@
       }).join('');
     }
 
-    function fmtSavedAt(iso) {
-      const d = new Date(iso);
-      return `${d.getFullYear()}.${('0'+(d.getMonth()+1)).slice(-2)}.${('0'+d.getDate()).slice(-2)} ${('0'+d.getHours()).slice(-2)}:${('0'+d.getMinutes()).slice(-2)}`;
-    }
+    function fmtSavedAt(iso) { return WbsDomain.date.fmtSavedAt(iso); }
 
     // 분석 이력은 IndexedDB/클라우드에서 비동기로 불러온다. 이전 요청이 늦게
     // 끝나면 방금 고른 날짜의 결과를 다시 전체 목록으로 덮어쓰지 않도록 한다.
@@ -3874,145 +3595,7 @@
     }
 
     // includeEmpty: true면 세 구역이 모두 비어도 머리글은 남겨 반환(메일 본문의 표 변환이 항상 되게 함) — 기본은 기존처럼 전부 비면 ''
-    function buildNextWeekText(data, baseline, sourceName, includeEmpty = false) {
-      const taskDelayDays = t => {
-        const end = parseDate(t.end);
-        if (!end || isDone(t)) return 0;
-        return Math.max(0, Math.round((baseline - end) / 86400000));
-      };
-      const isDelayByBaseline = t => {
-        const end = parseDate(t.end);
-        // 마감 당일은 아직 지연이 아님 — 화면의 지연 판정(isDelayByDate, BR-06)과 같게(IR-01)
-        return !!(end && !isDone(t) && baseline > end);
-      };
-      const isInProgress = t => {
-        const start = parseDate(t.start), end = parseDate(t.end);
-        return !isDone(t) && start && start <= baseline && (!end || end >= baseline);
-      };
-      const taskStatusFor = t => {
-        if (isDone(t)) return 'done';
-        if (isDelayByBaseline(t)) return 'delay';
-        return isInProgress(t) ? 'progress' : 'upcoming';
-      };
-      const delaySorted = data.filter(t => !isDone(t) && (isDelayByBaseline(t) || (isInProgress(t) && hasProgressGap(t))))
-        .sort((a, b) => taskDelayDays(b) - taskDelayDays(a) || ((b.progress - (b.actualProgress ?? b.progress)) - (a.progress - (a.actualProgress ?? a.progress))));
-      // 지연 업무 화면과 같이 단계·활동으로 묶음(가장 심각한 업무가 있는 묶음부터, 묶음 안은 심각도 순) — 같은 단계 제목이 두 번 나오지 않게(DF-013)
-      const groupOrder = new Map();
-      delaySorted.forEach(t => {
-        if (!groupOrder.has(t.phase)) groupOrder.set(t.phase, new Map());
-        const acts = groupOrder.get(t.phase);
-        if (!acts.has(t.activity)) acts.set(t.activity, []);
-        acts.get(t.activity).push(t);
-      });
-      const delayTasks = [...groupOrder.values()].flatMap(acts => [...acts.values()].flat());
-      const [nMon, nSun] = getWeekRange(addDays(baseline, 7));
-      const nFri = addDays(nMon, 4);
-      const tasks = data.filter(t => {
-        if (isDone(t)) return false;
-        const start = parseDate(t.start), end = parseDate(t.end);
-        return start && end && rangesOverlap(start, end, nMon, nFri);
-      });
-      const [wMon, wSun] = getWeekRange(baseline);
-      const wRangeStr = `${fmt(wMon)} ~ ${fmt(wSun)}`;
-      const thisWeekTasks = data.filter(t => {
-        const start = parseDate(t.start), end = parseDate(t.end);
-        if (!start || !end) return false;
-        if (isDone(t)) {
-          const completedOn = parseDate(t.actual_end) || end;
-          return completedOn >= wMon && completedOn <= wSun;
-        }
-        return taskStatusFor(t) !== 'upcoming' && rangesOverlap(start, end, wMon, wSun);
-      });
-
-      if (!includeEmpty && thisWeekTasks.length === 0 && tasks.length === 0 && delayTasks.length === 0) return '';
-
-      const rangeStr = `${fmt(nMon)} ~ ${fmt(nFri)}`;
-      const lines = [];
-      
-      lines.push(`[금주 한 일] ${wRangeStr}`);
-      lines.push('');
-
-      if (thisWeekTasks.length === 0) {
-        lines.push('이번 주에 진행한 업무가 없습니다.');
-      } else {
-        let lastThisPhase = '', lastThisAct = '';
-        thisWeekTasks.forEach((t, i) => {
-          if (t.phase && t.phase !== lastThisPhase) {
-            lines.push(`▣ ${t.phase}`);
-            lastThisPhase = t.phase; lastThisAct = '';
-          }
-          if (t.activity && t.activity !== lastThisAct) {
-            lines.push(`  ◆ ${t.activity}`);
-            lastThisAct = t.activity;
-          }
-          const st = STATUS_LABEL[taskStatusFor(t)] || '';
-          const pct = t.progress != null ? ` (계획 ${t.progress}%)` : '';
-          const ap  = hasActualValue(t) ? ` / 실적 ${t.actualProgress}%` : '';   // 실적 미입력은 보고 텍스트에서 생략(DF-031)
-          const start = t.start ? ` ${t.start}` : '';
-          const end   = t.end   ? ` ~ ${t.end}` : '';
-          lines.push(`    ${i + 1}. [${st}] ${t.task}${pct}${ap} |${start}${end}`);
-        });
-      }
-
-      lines.push('');
-      lines.push(`[차주 할 일] ${rangeStr}`);
-      lines.push('');
-
-      if (tasks.length === 0) {
-        lines.push('다음 주에 예정된 TASK가 없습니다.');
-      } else {
-        let lastPhase = '', lastAct = '';
-        tasks.forEach((t, i) => {
-          if (t.phase && t.phase !== lastPhase) {
-            lines.push(`▣ ${t.phase}`);
-            lastPhase = t.phase; lastAct = '';
-          }
-          if (t.activity && t.activity !== lastAct) {
-            lines.push(`  ◆ ${t.activity}`);
-            lastAct = t.activity;
-          }
-          const st = STATUS_LABEL[taskStatusFor(t)] || '';
-          const pct = t.progress != null ? ` (계획 ${t.progress}%)` : '';
-          const ap  = hasActualValue(t) && t.actualProgress !== t.progress
-            ? ` / 실적 ${t.actualProgress}%` : '';
-          const start = t.start ? ` ${t.start}` : '';
-          const end   = t.end   ? ` ~ ${t.end}` : '';
-          lines.push(`    ${i + 1}. [${st}] ${t.task}${pct}${ap} |${start}${end}`);
-        });
-      }
-
-      lines.push('');
-      lines.push(`[지연 업무] 기준일 ${fmt(baseline)}`);
-      lines.push('');
-
-      if (delayTasks.length === 0) {
-        lines.push('지연 업무가 없습니다.');
-      } else {
-        let lastDelayPhase = '', lastDelayAct = '';
-        delayTasks.forEach((t, i) => {
-          if (t.phase && t.phase !== lastDelayPhase) {
-            lines.push(`▣ ${t.phase}`);
-            lastDelayPhase = t.phase; lastDelayAct = '';
-          }
-          if (t.activity && t.activity !== lastDelayAct) {
-            lines.push(`  ◆ ${t.activity}`);
-            lastDelayAct = t.activity;
-          }
-          const dd = taskDelayDays(t);
-          const gap = t.actualProgress != null ? t.progress - t.actualProgress : 0;
-          const issue = isDelayByBaseline(t) ? `${dd}일 지연` : `실적 ${gap}%p 미달`;
-          const pct = t.progress != null ? ` (계획 ${t.progress}%)` : '';
-          const ap = hasActualValue(t) ? ` / 실적 ${t.actualProgress}%` : '';
-          const start = t.start ? ` ${t.start}` : '';
-          const end = t.end ? ` ~ ${t.end}` : '';
-          lines.push(`    ${i + 1}. [${issue}] ${t.task}${pct}${ap} |${start}${end}`);
-        });
-      }
-
-      lines.push('');
-      lines.push(`※ 기준일: ${fmt(baseline)} / 출처: ${sourceName}`);
-      return lines.join('\n');
-    }
+    function buildNextWeekText(data, baseline, sourceName, includeEmpty = false) { return WbsDomain.report.buildNextWeekText(data, baseline, sourceName, includeEmpty); }
 
     function copyNextWeekText() {
       const text = buildNextWeekText(WBS_DATA, TODAY, CURRENT_SOURCE_NAME);
