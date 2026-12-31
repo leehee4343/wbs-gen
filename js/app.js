@@ -7,67 +7,29 @@
     }
 
     /* ===================== 프로젝트 전역 상태 ===================== */
-    let _currentProject = null; // { id, name, description, start_date, end_date }
+    _currentProject = null; // { id, name, description, start_date, end_date }
     const GEN_PROJECT_KEY = 'WBS_GEN_CURRENT_PROJECT_ID';
     let _authCallback = null; // requireAuthThen 용 콜백
 
     /* ===================== Supabase 클라우드 연동 유틸 ===================== */
-    let _supabaseClient = null;
+    _supabaseClient = null;
 
-    function getSupabaseConfig() {
-      const localUrl = localStorage.getItem('WBS_SUPABASE_URL');
-      const localKey = localStorage.getItem('WBS_SUPABASE_ANON_KEY');
-      if (localUrl && localKey) {
-        // 배포 설정과 같은 프로젝트 주소면 배포 설정의 전용 스키마(wbs_gen)도 함께 사용 — 없으면 public을 찾아 연동 실패(DF-021)
-        const deployed = window.WBS_SUPABASE_CONFIG || {};
-        const schema = deployed.schema && deployed.url === localUrl ? deployed.schema : undefined;
-        return { url: localUrl, anonKey: localKey, schema };
-      }
-      if (window.WBS_SUPABASE_CONFIG && window.WBS_SUPABASE_CONFIG.url && window.WBS_SUPABASE_CONFIG.anonKey) {
-        return window.WBS_SUPABASE_CONFIG;
-      }
-      return { url: '', anonKey: '' };
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function getSupabaseConfig() { return WbsServices.supabase.getSupabaseConfig(); }
 
-    function getSupabaseClient() {
-      if (_supabaseClient) return _supabaseClient;
-      const config = getSupabaseConfig();
-      if (config.url && config.anonKey) {
-        try {
-          // 배포 설정에 schema가 있으면 그 스키마의 테이블을 사용(Pro 프로젝트의 전용 스키마 wbs_gen)
-          _supabaseClient = supabase.createClient(config.url, config.anonKey, config.schema ? { db: { schema: config.schema } } : undefined);
-          return _supabaseClient;
-        } catch (e) {
-          console.error("Supabase client init error:", e);
-        }
-      }
-      return null;
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function getSupabaseClient() { return WbsServices.supabase.getSupabaseClient(); }
 
-    function arrayBufferToBase64(buffer) {
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      const len = bytes.byteLength;
-      for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      return window.btoa(binary);
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function arrayBufferToBase64(buffer) { return WbsServices.analyses.arrayBufferToBase64(buffer); }
 
-    function base64ToArrayBuffer(base64) {
-      const binary_string = window.atob(base64);
-      const len = binary_string.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binary_string.charCodeAt(i);
-      }
-      return bytes.buffer;
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function base64ToArrayBuffer(base64) { return WbsServices.analyses.base64ToArrayBuffer(base64); }
 
     const DEFAULT_WBS_DATA = [];
     const DEFAULT_WBS_TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${('0'+(d.getMonth()+1)).slice(-2)}-${('0'+d.getDate()).slice(-2)}`; })();
-    let WBS_DATA = DEFAULT_WBS_DATA;
-    let CURRENT_SOURCE_NAME = "";
+    WBS_DATA = DEFAULT_WBS_DATA;
+    CURRENT_SOURCE_NAME = "";
 
     /* 목록 공통: 10·30·50·100개씩 보기 + 페이징(가이드 5.3.4의 표시 형식) */
     const LIST_PAGE_SIZES = [10, 30, 50, 100];
@@ -132,56 +94,11 @@
 
     /* === wbs_gen_analyses 기반 저장/조회 (프로젝트 범용) === */
 
-    function supabaseAddOrUpdate(record, existingId = null) {
-      if (!_currentProject) return Promise.reject(new Error('프로젝트를 먼저 선택하세요.'));
-      const client = getSupabaseClient();
-      if (!client) return Promise.reject(new Error('Supabase not connected'));
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function supabaseAddOrUpdate(record, existingId = null) { return WbsServices.analyses.supabaseAddOrUpdate(record, existingId, _currentProject?.id); }
 
-      const dbRecord = {
-        project_id: _currentProject.id,
-        wbs_date: record.wbsDate,
-        file_name: record.fileName,
-        file_data: record.fileData ? arrayBufferToBase64(record.fileData) : null,
-        tasks: record.tasks,
-        summary: record.summary,
-        saved_at: record.savedAt
-      };
-
-      const save = existingId
-        ? client.from('wbs_gen_analyses').update(dbRecord).eq('id', existingId).select('id')
-        : client.from('wbs_gen_analyses').insert(dbRecord).select('id');
-
-      return save.then(({ data, error }) => {
-        if (error) throw error;
-        if (data && data.length > 0) return data[0].id;
-        return client.from('wbs_gen_analyses').insert(dbRecord).select('id').then(({ data: inserted, error: insertError }) => {
-          if (insertError) throw insertError;
-          return inserted[0].id;
-        });
-      });
-    }
-
-    function getCombinedHistoryList() {
-      if (!_currentProject) return Promise.resolve([]);
-      const client = getSupabaseClient();
-      if (!client) {
-        return genDbGetAll().then(all => all.filter(r => r.project_id === _currentProject.id));
-      }
-      return client.from('wbs_gen_analyses')
-        .select('id, saved_at, wbs_date, file_name, summary')
-        .eq('project_id', _currentProject.id)
-        .order('id', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) {
-            console.error('Supabase gen_analyses select error:', error);
-            return genDbGetAll().then(all => all.filter(r => r.project_id === _currentProject.id));
-          }
-          return (data || []).map(row => ({
-            id: row.id, savedAt: row.saved_at, wbsDate: row.wbs_date,
-            fileName: row.file_name, summary: row.summary
-          }));
-        });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function getCombinedHistoryList() { return WbsServices.analyses.getCombinedHistoryList(_currentProject?.id); }
 
 
     /* ===================== 날짜 유틸 ===================== */
@@ -213,7 +130,7 @@
 
     function getWeekRange(date) { return WbsDomain.date.getWeekRange(date); }
 
-    let TODAY = startOfDay(parseDate(DEFAULT_WBS_TODAY));
+    TODAY = startOfDay(parseDate(DEFAULT_WBS_TODAY));
 
     function rangesOverlap(s1, e1, s2, e2) { return WbsDomain.date.rangesOverlap(s1, e1, s2, e2); }
 
@@ -633,7 +550,7 @@
     const PROTECTED_PAGES = new Set(['p-projects', 'p-upload', 'p-members', 'p-mail', 'p-weekly-form', 'p-minutes-form']);   // 관리자 전용 서비스 메뉴 전체(DF-024) + 게시판 작성·수정 페이지(2026-12-29 목록/상세/등록·수정 페이지 분리). 목록·상세는 기존처럼 공개 조회
     // 새로고침해도 현재 화면을 유지하도록 로그인 상태를 이 탭에만 보관(탭을 닫으면 해제)
     const AUTH_SESSION_KEY = 'wbs_admin_authed';
-    let _authed = (() => { try { return sessionStorage.getItem(AUTH_SESSION_KEY) === '1'; } catch (e) { return false; } })();
+    _authed = WbsState.restoreAuth();
     let _pendingPage = '';
 
     function _openAuthModal(desc) {
@@ -687,7 +604,7 @@
 
     function onClickAdminLogout() {
       _authed = false;
-      try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
+      WbsState.forgetAuth();
       updateAdminVisibility();
       showToast('로그아웃되었습니다.', '');
       const shown = document.querySelector('.page.on')?.id;
@@ -718,7 +635,7 @@
       try { matched = (await sha256Hex(val)) === ADMIN_PW_SHA256; } catch (e) { console.error('비밀번호 확인 실패(보안 연결 필요):', e); }
       if (matched) {
         _authed = true;
-        try { sessionStorage.setItem(AUTH_SESSION_KEY, '1'); } catch (e) {}
+        WbsState.rememberAuth();
         updateAdminVisibility();
         runFileJanitor(); // 관리자 접속 시 고아 첨부파일 정리(백엔드 서버 없이 브라우저가 대신 처리, 운영 결정)
         const targetPage = _pendingPage;
@@ -921,7 +838,9 @@
     });
 
     function populateFileSelect(activeId) {
+      const request = WbsState.beginRequest('file-select');
       getCombinedHistoryList().then(all => {
+        if (!WbsState.isCurrent(request)) return;
         const sel = document.getElementById('fileSelect');
         if (!sel) return;
         const dates = [...new Set(all.map(r => r.wbsDate))].sort((a, b) => b.localeCompare(a));
@@ -1136,21 +1055,8 @@
     }
 
     // GenDB 우선, 없으면 Supabase에서 tasks 포함 전체 레코드 fetch
-    function fetchFullRecord(id) {
-      return genDbGet(id).then(local => {
-        if (local && local.tasks) return local;
-        const client = getSupabaseClient();
-        if (!client) return local || null;
-        return client.from('wbs_gen_analyses').select('*').eq('id', id).maybeSingle()
-          .then(({ data, error }) => {
-            if (error || !data) return local || null;
-            return {
-              id: data.id, savedAt: data.saved_at, wbsDate: data.wbs_date,
-              fileName: data.file_name, tasks: data.tasks, summary: data.summary
-            };
-          });
-      });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function fetchFullRecord(id) { return WbsServices.analyses.fetchFullRecord(id); }
 
     // 메일 제목·인사말에 쓰는 담당자 정보 — 한 곳에서 바꾸도록 모음(IR-09)
     const MAIL_OWNER = { name: '이희성', title: '이사', email: 'leehee4343@gmail.com' };
@@ -1258,35 +1164,10 @@
     }
 
     /* --- EmailJS 설정 관리 --- */
-    function getEjsConfig() {
-      // emailjs.config.js는 GitHub Pages 배포용 공통 설정입니다.
-      // 값이 모두 있으면 로컬 설정보다 우선하여 모든 방문자에게 동일하게 적용합니다.
-      const deployed = window.WBS_EMAILJS_CONFIG || {};
-      const local = {
-        publicKey:  localStorage.getItem('ejs_pub') || '',
-        serviceId:  localStorage.getItem('ejs_svc') || '',
-        templateId: localStorage.getItem('ejs_tpl') || '',
-        fromName:   localStorage.getItem('ejs_from_name') || '',
-        replyTo:    localStorage.getItem('ejs_reply_to') || ''
-      };
-      const isDeployed = !!(deployed.publicKey && deployed.serviceId && deployed.templateId);
-      const source = isDeployed ? deployed : local;
-      return {
-        publicKey: source.publicKey || '',
-        serviceId: source.serviceId || '',
-        templateId: source.templateId || '',
-        fromName: source.fromName || '',
-        replyTo: source.replyTo || '',
-        source: isDeployed ? 'deployment' : 'browser'
-      };
-    }
-    function isEjsConfigured() {
-      const c = getEjsConfig();
-      // EmailJS 발송에 필수인 값은 공개 키·서비스 ID·템플릿 ID뿐입니다.
-      // 발신 표시명과 회신 주소는 템플릿에서 선택적으로 사용할 수 있으므로,
-      // 이전 버전에서 저장한 3개 항목 설정도 계속 사용할 수 있게 둡니다.
-      return !!(c.publicKey && c.serviceId && c.templateId);
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function getEjsConfig() { return WbsServices.email.getEjsConfig(); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function isEjsConfigured() { return WbsServices.email.isEjsConfigured(); }
     function isValidEmail(value) { return WbsDomain.validation.isValidEmail(value); }
     function saveEjsConfig() {
       const pub = document.getElementById('ejsPublicKey').value.trim();
@@ -1296,11 +1177,7 @@
       const replyTo = document.getElementById('ejsReplyTo').value.trim();
       if (!pub || !svc || !tpl) { showToast('Public Key, Service ID, Template ID를 모두 입력하세요.', 'err'); return; }
       if (replyTo && !isValidEmail(replyTo)) { showToast('회신 이메일 형식을 확인하세요.', 'err'); document.getElementById('ejsReplyTo').focus(); return; }
-      localStorage.setItem('ejs_pub', pub);
-      localStorage.setItem('ejs_svc', svc);
-      localStorage.setItem('ejs_tpl', tpl);
-      localStorage.setItem('ejs_from_name', fromName);
-      localStorage.setItem('ejs_reply_to', replyTo);
+      WbsServices.email.saveBrowserConfig({ publicKey: pub, serviceId: svc, templateId: tpl, fromName, replyTo });
       renderEjsStatus();
       document.getElementById('ejsPanel').classList.remove('open');
       document.querySelector('#ejsPanel .ejs-panel-hd').setAttribute('aria-expanded', 'false');
@@ -1308,7 +1185,7 @@
     }
     async function clearEjsConfig() {
       if (!(await confirmDialog('EmailJS 설정을 초기화하시겠습니까?', { title: '설정 초기화', okLabel: '초기화' }))) return;
-      ['ejs_pub','ejs_svc','ejs_tpl','ejs_from_name','ejs_reply_to'].forEach(k => localStorage.removeItem(k));
+      WbsServices.email.clearBrowserConfig();
       document.getElementById('ejsPublicKey').value  = '';
       document.getElementById('ejsServiceId').value  = '';
       document.getElementById('ejsTemplateId').value = '';
@@ -1385,15 +1262,11 @@
 
     function sendViaEmailJS(toEmails, ccEmails, subject, body, bodyHtml) {
       const cfg = getEjsConfig();
-      if (!window.emailjs) {
+      if (!WbsServices.email.hasSdk()) {
         showToast('EmailJS 라이브러리를 불러오지 못했습니다. 네트워크 연결을 확인하세요.', 'err');
         return;
       }
-      const payload = {
-        to_email: toEmails.join(', '), cc_email: ccEmails.join(', '), from_name: cfg.fromName,
-        reply_to: cfg.replyTo, subject, message: body, message_html: bodyHtml,
-        sent_at: new Date().toLocaleString('ko-KR'), page_url: window.location.href.split('#')[0]
-      };
+      const payload = WbsServices.email.buildPayload(toEmails, ccEmails, subject, body, bodyHtml, cfg);
       // EmailJS 동적 변수는 전체 50KB 제한이 있습니다. 넘으면 본문을 임의로 잘라 보내지 않고 안내합니다.
       if (emailjsPayloadExceedsLimit(payload)) {
         showToast('메일 용량이 EmailJS 제한(50KB)을 초과했습니다. 내용을 나누어 발송해 주세요.', 'err');
@@ -1405,10 +1278,7 @@
       btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> 발송 중...';
 
       // init/send가 동기 예외를 내도 발송 버튼이 비활성 상태로 남지 않게 Promise로 감쌉니다.
-      Promise.resolve().then(() => {
-        emailjs.init({ publicKey: cfg.publicKey });
-        return emailjs.send(cfg.serviceId, cfg.templateId, payload);
-      }).then(() => {
+      WbsServices.email.send(cfg, payload).then(() => {
         showToast('메일이 성공적으로 발송되었습니다.', 'ok');
         resetMailForm();
       }).catch(err => {
@@ -1419,25 +1289,12 @@
       });
     }
 
-    function getEmailJsErrorMessage(err) {
-      const raw = String((err && (err.text || err.message)) || JSON.stringify(err) || '알 수 없는 오류');
-      const msg = raw.toLowerCase();
-      if (msg.includes('origin') || msg.includes('domain') || msg.includes('block')) {
-        return '도메인이 허용되지 않았습니다. EmailJS에 현재 주소(localhost 또는 GitHub Pages)를 허용 도메인으로 등록하세요.';
-      }
-      if (msg.includes('public key') || msg.includes('service') || msg.includes('template') || msg.includes('not found')) {
-        return 'EmailJS Public Key, Service ID, Template ID와 템플릿 상태를 확인하세요.';
-      }
-      return raw;
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function getEmailJsErrorMessage(err) { return WbsServices.email.getEmailJsErrorMessage(err); }
 
     function sendViaMailto(toEmails, ccEmails, subject, body) {
-      const params = [];
-      if (ccEmails.length) params.push('cc=' + encodeURIComponent(ccEmails.join(',')));
-      params.push('subject=' + encodeURIComponent(subject));
-      params.push('body='    + encodeURIComponent(body));
       const a = document.createElement('a');
-      a.href = `mailto:${toEmails.join(',')}?${params.join('&')}`;
+      a.href = WbsServices.email.buildMailto(toEmails, ccEmails, subject, body);
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1482,9 +1339,11 @@
     }
 
     function renderUploadHistory() {
+      const request = WbsState.beginRequest('upload-history');
       const version = ++uploadHistoryRenderVersion;
       const tbody = document.getElementById('uploadHistoryBody');
       getCombinedHistoryList().catch(err => { console.error('업로드 목록 조회 실패:', err); return []; }).then(all => {
+        if (!WbsState.isCurrent(request)) return;
         if (version !== uploadHistoryRenderVersion) return;
         const projectId = _currentProject?.id ?? null;
         const isSaved = e => all.some(r => r.fileName === e.fileName && new Date(r.savedAt).getTime() >= e.at);
@@ -1506,12 +1365,14 @@
     }
 
     function handleFile(file) {
+      const request = WbsState.beginRequest('analysis-input');
       const statusEl = document.getElementById('uploadStatus');
       statusEl.className = 'upload-status show';
       statusEl.textContent = `"${file.name}" 분석 중...`;
 
       const reader = new FileReader();
       reader.onload = function (e) {
+        if (!WbsState.isCurrent(request)) return;
         try {
           const buffer = e.target.result;
           const data = new Uint8Array(buffer);
@@ -1520,16 +1381,12 @@
           if (parsed.length === 0) {
             throw new Error('인식된 TASK가 없습니다. "WBS(계획)" 시트 구조를 확인해주세요.');
           }
-          WBS_DATA = parsed;
-          CURRENT_SOURCE_NAME = file.name;
-          CURRENT_FILE_BUFFER = buffer;
           // 파일명 앞 8자리(YYYYMMDD)를 기준일로 우선 사용, 없으면 엑셀 Today 셀, 그것도 없으면 시스템 날짜
           const fileNameMatch = file.name.match(/^(\d{4})(\d{2})(\d{2})/);
           const fileDateStr = fileNameMatch ? `${fileNameMatch[1]}-${fileNameMatch[2]}-${fileNameMatch[3]}` : null;
           const resolvedDate = fileDateStr || todayStr;
-          if (resolvedDate) {
-            TODAY = startOfDay(parseDate(resolvedDate));
-          }
+          WbsState.setAnalysis({ tasks: parsed, sourceName: file.name, fileBuffer: buffer,
+            baseline: resolvedDate ? startOfDay(parseDate(resolvedDate)) : TODAY, analysisId: null });
           initFilters();
           renderAll();
           const dateNote = fileDateStr ? ` · 기준일 ${fmtDot(fileDateStr)} (파일명)` : (todayStr ? ` · 기준일 ${fmtDot(todayStr)} (엑셀 Today 셀)` : '');
@@ -1545,6 +1402,7 @@
         }
       };
       reader.onerror = function () {
+        if (!WbsState.isCurrent(request)) return;
         statusEl.className = 'upload-status show err';
         statusEl.textContent = '파일을 읽는 중 오류가 발생했습니다.';
         addUploadHistory(file.name, 0, false);
@@ -1553,49 +1411,15 @@
     }
 
     /* === wbs_gen_members 기반 구성원 CRUD (프로젝트 범용) === */
-    function mdbGetAll() {
-      if (!_currentProject) return Promise.resolve([]);
-      const client = getSupabaseClient();
-      if (!client) {
-        return genMembersDbGetAll().then(all => all.filter(r => r.project_id === _currentProject.id));
-      }
-      return client.from('wbs_gen_members').select('*')
-        .eq('project_id', _currentProject.id).order('name', { ascending: true })
-        .then(({ data, error }) => {
-          if (error) {
-            console.error('Supabase gen_members select error:', error);
-            return genMembersDbGetAll().then(all => all.filter(r => r.project_id === _currentProject.id));
-          }
-          return (data || []).map(row => ({
-            id: row.id, name: row.name, role: row.role, email: row.email,
-            phone: row.phone, title: row.title, createdAt: row.created_at
-          }));
-        });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbGetAll() { return WbsServices.members.mdbGetAll(_currentProject?.id); }
 
     // 전체 프로젝트의 구성원 — 구성원 관리 검색과 기존 구성원 불러오기에 사용
-    function mdbGetEveryMember() {
-      const client = getSupabaseClient();
-      if (!client) return genMembersDbGetAll();
-      return client.from('wbs_gen_members').select('*').order('name', { ascending: true })
-        .then(({ data, error }) => {
-          if (error) { console.error('Supabase gen_members select error:', error); return genMembersDbGetAll(); }
-          return (data || []).map(row => ({
-            id: row.id, name: row.name, role: row.role, email: row.email,
-            phone: row.phone, title: row.title, createdAt: row.created_at, project_id: row.project_id
-          }));
-        });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbGetEveryMember() { return WbsServices.members.mdbGetEveryMember(); }
 
-    function mdbGetProjects() {
-      const client = getSupabaseClient();
-      if (!client) return Promise.resolve([]);
-      return client.from('wbs_gen_projects').select('id, name, is_active').order('name')
-        .then(({ data, error }) => {
-          if (error) { console.error('Supabase gen_projects select error:', error); return []; }
-          return data || [];
-        });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbGetProjects() { return WbsServices.projects.memberOptions(); }
 
     // 구성원이 속한 프로젝트가 비활성 상태인지(2단계 P행: 구성원 변경은 비활성에서 관리자도 차단)
     // 상단 선택 프로젝트는 상태 전환 직후에도 항상 최신값이므로 먼저 확인하고(DF-035), 다른 프로젝트는 구성원 화면 캐시로 확인
@@ -1606,44 +1430,14 @@
       return !p || p.is_active !== false;
     }
 
-    function mdbAdd(record) {
-      if (!_currentProject) return Promise.reject(new Error('프로젝트를 먼저 선택하세요.'));
-      const client = getSupabaseClient();
-      const dbRecord = {
-        project_id: _currentProject.id,
-        name: record.name, role: record.role, email: record.email,
-        phone: record.phone, title: record.title, created_at: record.createdAt
-      };
-      if (!client) {
-        return genMembersDbAdd(Object.assign({}, record, { project_id: _currentProject.id }));
-      }
-      return client.from('wbs_gen_members').insert(dbRecord).select('id')
-        .then(({ data, error }) => { if (error) throw error; return data[0].id; });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbAdd(record) { return WbsServices.members.mdbAdd(record, _currentProject?.id); }
 
-    function mdbPut(id, record) {
-      const client = getSupabaseClient();
-      const dbRecord = {
-        name: record.name, role: record.role, email: record.email,
-        phone: record.phone, title: record.title, created_at: record.createdAt
-      };
-      if (!client) {
-        // 다른 프로젝트 구성원을 검색해 수정해도 소속 프로젝트는 그대로 유지
-        const owner = _memberRows.find(m => m.id === id);
-        return genMemberDbPut(id, Object.assign({}, record, { project_id: owner ? owner.project_id : _currentProject?.id }));
-      }
-      return client.from('wbs_gen_members').update(dbRecord).eq('id', id).select('id')
-        .then(({ data, error }) => { if (error) throw error; return id; });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbPut(id, record) { return WbsServices.members.mdbPut(id, record, _memberRows.find(m => m.id === id)?.project_id ?? _currentProject?.id); }
 
-    function mdbDelete(id) {
-      const client = getSupabaseClient();
-      if (!client) {
-        return genMemberDbDelete(id);
-      }
-      return client.from('wbs_gen_members').delete().eq('id', id)
-        .then(({ error }) => { if (error) throw error; });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function mdbDelete(id) { return WbsServices.members.mdbDelete(id); }
 
     /* ===================== 요구사항 명세서(3단계) ===================== */
     // 설계서(02_개발명세서) 서식과 실제 RFP 템플릿 모두 "수행방안(개발방안)"·"변경근거(회의록 등)"로 괄호 설명이 붙어 있다.
@@ -1665,26 +1459,18 @@
     let _reqTableSortField = null; // 표 보기 전용 정렬(열 제목 클릭) — null이면 원래 순서(sort_order)
     let _reqTableSortDir = 'asc';
 
-    function reqRowFromDb(row) {
-      return {
-        id: row.id, code: row.code, category: row.category, title: row.title,
-        definition: row.definition || '', details: row.details || '', approach: row.approach || '',
-        change_note: row.change_note || '', change_basis: row.change_basis || '',
-        sort_order: row.sort_order, is_extra: !!row.is_extra, updated_at: row.updated_at
-      };
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function reqRowFromDb(row) { return WbsServices.requirements.reqRowFromDb(row); }
     function reqFindById(id) { return _reqAll.find(r => r.id === id); }
     function reqSafeFileName(name) { return WbsDomain.requirements.reqSafeFileName(name); }
 
     async function reqLoadForProject(projectId) {
       const token = ++_reqLoadToken;
+      const request = WbsState.beginRequest('requirements');
       const client = getSupabaseClient();
       if (!client) { _reqAll = []; _reqRevision = 0; return; }
-      const [rowsRes, setRes] = await Promise.all([
-        client.from('wbs_gen_requirements').select('*').eq('project_id', projectId).order('sort_order', { ascending: true }),
-        client.from('wbs_gen_requirement_sets').select('revision').eq('project_id', projectId).maybeSingle()
-      ]);
-      if (token !== _reqLoadToken) return; // 그 사이 다른 프로젝트로 전환됨
+      const { rowsRes, setRes } = await WbsServices.requirements.load(projectId);
+      if (token !== _reqLoadToken || !WbsState.isCurrent(request)) return; // 그 사이 다른 프로젝트로 전환됨
       if (rowsRes.error) { console.error('Supabase gen_requirements select error:', rowsRes.error); _reqAll = []; }
       else _reqAll = (rowsRes.data || []).map(reqRowFromDb);
       if (setRes.error) console.error('Supabase gen_requirement_sets select error:', setRes.error);
@@ -2126,25 +1912,14 @@
       try {
         if (isAdd) {
           const sortOrder = _reqAll.length ? Math.max(..._reqAll.map(r => r.sort_order)) + 1 : 1;
-          const { data, error } = await client.from('wbs_gen_requirements').insert({
-            project_id: _currentProject.id, code: v.code, category: REQ_CATEGORY_EXTRA, title: v.title,
-            definition: v.definition || null, details: v.details || null, approach: v.approach || null,
-            change_note: v.change_note || null, change_basis: v.change_basis || null,
-            sort_order: sortOrder, is_extra: true
-          }).select('*').single();
+          const { data, error } = await WbsServices.requirements.add(_currentProject.id, v, sortOrder);
           if (error) throw error;
           _reqAll.push(reqRowFromDb(data));
           _reqSelectedId = data.id;
           showToast('요구사항을 추가했습니다.', 'ok');
         } else {
           const existing = reqFindById(id);
-          const { data, error } = await client.from('wbs_gen_requirements').update({
-            code: existing.is_extra ? v.code : existing.code,
-            category: v.category, title: v.title,
-            definition: v.definition || null, details: v.details || null, approach: v.approach || null,
-            change_note: v.change_note || null, change_basis: v.change_basis || null,
-            updated_at: new Date().toISOString()
-          }).eq('id', id).select('*').single();
+          const { data, error } = await WbsServices.requirements.update(id, existing, v);
           if (error) throw error;
           const idx = _reqAll.findIndex(r => r.id === id);
           if (idx !== -1) _reqAll[idx] = reqRowFromDb(data);
@@ -2168,7 +1943,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
       try {
-        const { error } = await client.from('wbs_gen_requirements').delete().eq('id', id);
+        const { error } = await WbsServices.requirements.remove(id);
         if (error) throw error;
       } catch (e) {
         console.error('요구사항 삭제 오류:', e);
@@ -2233,9 +2008,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
       try {
-        const { data, error } = await client.rpc('replace_requirements', {
-          p_project_id: _currentProject.id, p_expected_revision: _reqRevision, p_rows: _reqPendingUpload
-        });
+        const { data, error } = await WbsServices.requirements.replace(_currentProject.id, _reqRevision, _reqPendingUpload);
         if (error) {
           if (String(error.message || '').includes('revision_conflict')) {
             showToast('다른 곳에서 먼저 저장해 반영되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'err');
@@ -2268,9 +2041,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
       try {
-        const { error } = await client.rpc('replace_requirements', {
-          p_project_id: _currentProject.id, p_expected_revision: _reqRevision, p_rows: []
-        });
+        const { error } = await WbsServices.requirements.replace(_currentProject.id, _reqRevision, []);
         if (error) {
           if (String(error.message || '').includes('revision_conflict')) {
             showToast('다른 곳에서 먼저 저장해 반영되지 않았습니다. 새로고침 후 다시 시도해 주세요.', 'err');
@@ -2356,7 +2127,7 @@
       };
     }
     // 첨부파일(5단계): 실제 파일은 Storage 버킷에, DB(wbs_gen_attachments)는 경로만 가진다
-    const ATTACH_BUCKET = 'wbs-gen-attachments';
+    const ATTACH_BUCKET = WbsServices.attachments.ATTACH_BUCKET;
     const ATTACH_MAX_BYTES = 20 * 1024 * 1024; // 확인 필요 — 대시보드 전역 한도 확인 후 100MB로 상향 예정
     const ATTACH_MAX_COUNT = 10;
     const ATTACH_ALLOWED_EXT = WbsDomain.validation.ATTACH_ALLOWED_EXT;
@@ -2369,22 +2140,9 @@
     function postEscapeOrFilter(s) { return WbsDomain.validation.postEscapeOrFilter(s); }
 
     // 조회기간(등록일)·키워드 검색 구분(제목/제목+내용)·정렬까지 함께 반영(2026-12-28 게시판 검색·목록 구조 확장)
-    const POST_SORTABLE_FIELDS = ['title', 'created_at', 'views'];
-    function postBuildQuery(type, opts, from, to) {
-      const { keyword, keywordField, dateFrom, dateTo, sortField, sortDir } = opts;
-      const client = getSupabaseClient();
-      let q = client.from('wbs_gen_posts').select('id, title, views, created_at', { count: 'exact' })
-        .eq('project_id', _currentProject.id).eq('board_type', type);
-      if (keyword) {
-        const k = postEscapeOrFilter(keyword);
-        q = keywordField === 'title' ? q.ilike('title', `%${k}%`) : q.or(`title.ilike.%${k}%,body_text.ilike.%${k}%`);
-      }
-      if (dateFrom) q = q.gte('created_at', dateFrom + 'T00:00:00');
-      if (dateTo) q = q.lte('created_at', dateTo + 'T23:59:59.999');
-      const field = POST_SORTABLE_FIELDS.includes(sortField) ? sortField : 'created_at';
-      const ascending = sortDir === 'asc';
-      return q.order(field, { ascending }).order('id', { ascending }).range(from, to);
-    }
+    const POST_SORTABLE_FIELDS = WbsServices.posts.POST_SORTABLE_FIELDS;
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function postBuildQuery(type, opts, from, to) { return WbsServices.posts.postBuildQuery(type, _currentProject?.id, opts, from, to); }
 
     function postFilterOpts(type) {
       const st = _post[type];
@@ -2429,6 +2187,7 @@
 
     // 목록은 서버에서 검색·정렬·페이징까지 끝낸 결과만 받는다(본문 전체를 매번 내려받지 않음)
     async function postLoadList(type) {
+      const request = WbsState.beginRequest('posts-' + type);
       const st = _post[type];
       if (!_currentProject) { st.rows = []; st.total = 0; st.err = false; return; }
       const client = getSupabaseClient();
@@ -2437,70 +2196,42 @@
       const opts = postFilterOpts(type);
       const ls = listState('post-' + type);
       let { data, error, count } = await postBuildQuery(type, opts, (ls.page - 1) * ls.size, ls.page * ls.size - 1);
-      if (token !== st.token) return;
+      if (token !== st.token || !WbsState.isCurrent(request)) return;
       // 삭제 등으로 마지막 쪽이 비면 있는 마지막 쪽을 다시 받는다
       if (!error && (data || []).length === 0 && count > 0 && ls.page > 1) {
         ls.page = Math.max(1, Math.ceil(count / ls.size));
         ({ data, error, count } = await postBuildQuery(type, opts, (ls.page - 1) * ls.size, ls.page * ls.size - 1));
-        if (token !== st.token) return;
+        if (token !== st.token || !WbsState.isCurrent(request)) return;
       }
       if (error) { console.error('게시글 목록 조회 오류:', error); st.rows = []; st.total = 0; st.err = true; return; }
       st.rows = data || []; st.total = count || 0; st.err = false;
       // 목록 "첨부파일" 칸의 개수 표시 — 행마다 따로 묻지 않고 이번 쪽 전체를 한 번에 조회
       if (st.rows.length) {
         const ids = st.rows.map(r => r.id);
-        const { data: attRows } = await client.from('wbs_gen_attachments').select('post_id').in('post_id', ids);
+        const { data: attRows } = await WbsServices.attachments.countsByPostIds(ids);
         const counts = {};
         (attRows || []).forEach(a => { counts[a.post_id] = (counts[a.post_id] || 0) + 1; });
-        if (token !== st.token) return;
+        if (token !== st.token || !WbsState.isCurrent(request)) return;
         st.rows.forEach(r => { r.attach_count = counts[r.id] || 0; });
       }
     }
 
-    async function postFetchAttachments(postId) {
-      const client = getSupabaseClient();
-      if (!client) return [];
-      const { data, error } = await client.from('wbs_gen_attachments').select('*').eq('post_id', postId).order('sort_order', { ascending: true });
-      if (error) { console.error('첨부 목록 조회 오류:', error); return []; }
-      return data || [];
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function postFetchAttachments(postId) { return WbsServices.attachments.postFetchAttachments(postId); }
 
     function attachExt(name) { return WbsDomain.validation.attachExt(name); }
     function attachIsAllowed(file) { return WbsDomain.validation.attachIsAllowed(file); }
     function formatBytes(n) { return WbsDomain.validation.formatBytes(n); }
-    async function attachUploadFile(projectId, file) {
-      const client = getSupabaseClient();
-      // 원본 파일명(한글·공백·괄호 등)을 그대로 object key에 쓰면 Storage가 "Invalid key"로 거부한다.
-      // 키는 ASCII(UUID+확장자)만 쓰고, 원본 파일명은 DB의 original_name에 따로 저장해 화면·다운로드에 쓴다(DF-040)
-      const ext = attachExt(file.name);
-      const key = `${projectId}/${crypto.randomUUID()}${ext ? '.' + ext : ''}`;
-      const { error } = await client.storage.from(ATTACH_BUCKET).upload(key, file, { contentType: file.type || undefined, upsert: false });
-      if (error) throw error;
-      return key;
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function attachUploadFile(projectId, file) { return WbsServices.attachments.attachUploadFile(projectId, file); }
     // 공개 고정 주소를 쓰지 않고, 내려받을 때마다 짧게 유효한 서명 URL을 새로 만든다(03 설계서 5장)
     // download 옵션으로 Content-Disposition을 지정하지 않으면 다른 출처(Storage 도메인) 주소라 <a download>이 무시되어 탭 이동만 일어난다
-    async function attachSignedUrl(objectKey, downloadName) {
-      const client = getSupabaseClient();
-      const { data, error } = await client.storage.from(ATTACH_BUCKET).createSignedUrl(objectKey, 60, downloadName ? { download: downloadName } : undefined);
-      if (error) throw error;
-      return data.signedUrl;
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function attachSignedUrl(objectKey, downloadName) { return WbsServices.attachments.attachSignedUrl(objectKey, downloadName); }
 
     // 게시글·첨부 삭제(완전 삭제 포함)로 남은 실제 파일을 정리 — 백엔드가 없어 관리자 접속 시 브라우저가 맡음(운영 결정, 확인 필요: 닫힌 탭의 업로드 중 고아 파일은 다루지 않음)
-    async function runFileJanitor() {
-      const client = getSupabaseClient();
-      if (!client) return;
-      try {
-        const { data: jobs } = await client.from('wbs_gen_file_jobs').select('*').eq('status', 'pending').order('id', { ascending: true }).limit(20);
-        for (const job of (jobs || [])) {
-          const { error } = await client.storage.from(ATTACH_BUCKET).remove([job.object_key]);
-          await client.from('wbs_gen_file_jobs').update({
-            status: error ? 'failed' : 'done', attempts: job.attempts + 1, processed_at: new Date().toISOString()
-          }).eq('id', job.id);
-        }
-      } catch (e) { console.error('첨부파일 정리 작업 오류:', e); }
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function runFileJanitor() { return WbsServices.attachments.runFileJanitor(); }
 
     // 화면 이동·프로젝트 전환 후 공통으로 호출(renderReqPage와 같은 구조, DF-034 경쟁 상태 방지 패턴 포함)
     // 목록·상세·작성/수정이 각각 별도 페이지로 분리되어(2026-12-29, 게시판 화면 구성 원칙) 이 함수는 목록만 책임진다
@@ -2608,6 +2339,7 @@
     // 상세 페이지(p-{type}-view)가 열릴 때마다 호출. 공유 주소(?project=&item=)로 바로 들어온 경우도 이 함수가 처리한다
     // 활성 게시글 상세 열기 성공 시에만 조회수 1 증가. 재선택·재렌더링·오류·비활성 조회에는 증가하지 않음(02 설계서 B절 설계안)
     async function renderPostViewPage(type) {
+      const request = WbsState.beginRequest('post-detail-' + type);
       const st = _post[type];
       if (!_currentProject) { requireAuth('p-' + type); return; }
       const raw = new URLSearchParams(window.location.search).get('item');
@@ -2622,21 +2354,21 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); backToPostList(type); return; }
       // board_type 비교 없이 id만 보면 주간보고서 id로 회의록 페이지를 열어도 내용이 보였다(DF-039)
-      const { data, error } = await client.from('wbs_gen_posts').select('*').eq('id', id).eq('board_type', type).maybeSingle();
-      if (st.selectedId !== id) return; // 그 사이 다른 항목으로 이동
+      const { data, error } = await WbsServices.posts.get(id, type);
+      if (st.selectedId !== id || !WbsState.isCurrent(request)) return; // 그 사이 다른 항목으로 이동
       if (error || !data) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); backToPostList(type); return; }
       st.detail = data;
       st.detailAttachments = await postFetchAttachments(id);
-      if (st.selectedId !== id) return;
+      if (st.selectedId !== id || !WbsState.isCurrent(request)) return;
       const isActive = _currentProject && _currentProject.is_active !== false;
       if (isActive) {
-        const { data: upd } = await client.from('wbs_gen_posts').update({ views: data.views + 1 }).eq('id', id).select('views').maybeSingle();
-        if (upd && st.selectedId === id) {
+        const { data: upd } = await WbsServices.posts.updateViews(id, data.views + 1);
+        if (upd && st.selectedId === id && WbsState.isCurrent(request)) {
           st.detail.views = upd.views;
           const row = st.rows.find(r => r.id === id); if (row) row.views = upd.views;
         }
       }
-      if (st.selectedId === id) renderPostView(type, st.detail);
+      if (st.selectedId === id && WbsState.isCurrent(request)) renderPostView(type, st.detail);
     }
 
     // 작성/수정 페이지(p-{type}-form)가 열릴 때마다 호출. 대상(mode·selectedId)이 메모리에 없으면(새로고침 등) 목록으로 되돌린다
@@ -2883,7 +2615,7 @@
       const st = _post[type];
       const entry = st.attachPending[idx];
       if (!entry) return;
-      if (entry.object_key) { try { await getSupabaseClient().storage.from(ATTACH_BUCKET).remove([entry.object_key]); } catch (e) {} }
+      if (entry.object_key) { try { await WbsServices.attachments.removeKeys([entry.object_key]); } catch (e) {} }
       st.attachPending.splice(idx, 1);
       renderPostAttachEditor(type);
     }
@@ -2909,7 +2641,7 @@
       const st = _post[type];
       const client = getSupabaseClient();
       for (const p of st.attachPending) {
-        if (p.object_key && client) { try { await client.storage.from(ATTACH_BUCKET).remove([p.object_key]); } catch (e) {} }
+        if (p.object_key && client) { try { await WbsServices.attachments.removeKeys([p.object_key]); } catch (e) {} }
       }
       st.attachPending = []; st.attachRemovedIds = new Set();
     }
@@ -2941,16 +2673,12 @@
       let savedId = id;
       try {
         if (isAdd) {
-          const { data, error } = await client.from('wbs_gen_posts').insert({
-            project_id: _currentProject.id, board_type: type, title, body_delta: bodyDelta, body_text: bodyText
-          }).select('*').single();
+          const { data, error } = await WbsServices.posts.add(_currentProject.id, type, title, bodyDelta, bodyText);
           if (error) throw error;
           savedId = data.id;
           st.selectedId = data.id; st.detail = data; st.mode = 'view';
         } else {
-          const { data, error } = await client.from('wbs_gen_posts').update({
-            title, body_delta: bodyDelta, body_text: bodyText, updated_at: new Date().toISOString()
-          }).eq('id', id).select('*').single();
+          const { data, error } = await WbsServices.posts.update(id, title, bodyDelta, bodyText);
           if (error) throw error;
           st.detail = data; st.mode = 'view';
         }
@@ -2965,11 +2693,11 @@
       }));
       const removeIds = Array.from(st.attachRemovedIds);
       if (addList.length || removeIds.length) {
-        const { error: attachErr } = await client.rpc('finalize_post_attachments', { p_post_id: savedId, p_add: addList, p_remove_ids: removeIds });
+        const { error: attachErr } = await WbsServices.attachments.finalize(savedId, addList, removeIds);
         if (attachErr) {
           console.error('첨부파일 연결 오류:', attachErr);
           // 한도 초과 등으로 연결이 실패하면, 이번에 새로 올린 파일은 고아로 남기지 않고 바로 지운다
-          for (const p of addList) { try { await client.storage.from(ATTACH_BUCKET).remove([p.object_key]); } catch (e) {} }
+          for (const p of addList) { try { await WbsServices.attachments.removeKeys([p.object_key]); } catch (e) {} }
           showToast(String(attachErr.message || '').includes('attachment_limit_exceeded')
             ? `첨부파일은 최대 ${ATTACH_MAX_COUNT}개까지만 저장할 수 있습니다. 게시글 내용만 저장되었습니다.`
             : '첨부파일 저장 중 오류가 발생했습니다. 게시글 내용만 저장되었습니다.', 'err');
@@ -2995,7 +2723,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요한 기능입니다.', 'err'); return; }
       try {
-        const { error } = await client.from('wbs_gen_posts').delete().eq('id', row.id);
+        const { error } = await WbsServices.posts.remove(row.id);
         if (error) throw error;
       } catch (e) {
         console.error('게시글 삭제 오류:', e);
@@ -3037,7 +2765,7 @@
     }
 
     /* ===================== 저장 관련 상태 ===================== */
-    let CURRENT_FILE_BUFFER = null;
+    CURRENT_FILE_BUFFER = null;
 
     function showSaveBar(fileName, wbsDate, taskCount) {
       const bar = document.getElementById('saveBar');
@@ -3046,7 +2774,7 @@
       bar.classList.add('visible');
     }
 
-    function saveCurrentAnalysis() {
+    async function saveCurrentAnalysis() {
       if (!CURRENT_FILE_BUFFER) {
         showToast('먼저 WBS 파일을 업로드하세요.', 'err'); return;
       }
@@ -3073,71 +2801,33 @@
         }
       };
 
-      const client = getSupabaseClient();
-      if (client) {
-        getCombinedHistoryList().then(async all => {
-          const existing = all.find(r => r.fileName === CURRENT_SOURCE_NAME);
-          const existingId = existing ? existing.id : null;
-
-          if (existingId && !(await confirmDialog(`같은 파일이 이미 등록되어 있습니다.\n업데이트 됩니다. 계속 진행하시겠습니까?`, { title: '업데이트 확인', okLabel: '업데이트' }))) return;
-
-          showToast('클라우드에 저장하는 중...', 'info');
-          supabaseAddOrUpdate(record, existingId).then(globalId => {
-            genDbUpdate(globalId, Object.assign({}, record, { project_id: _currentProject?.id })).catch(() => {});
-            showToast('클라우드에 저장되었습니다.', 'ok');
-            updateHistoryCount();
-            populateFileSelect(globalId);
-            renderHistoryPage();
-            updateUrlParam(globalId);
-          }).catch(err => {
-            console.error('클라우드 저장 오류:', err);
-            genDbGetAll().then(localAll => {
-              const localExisting = localAll.find(r => r.fileName === CURRENT_SOURCE_NAME && r.project_id === _currentProject?.id);
-              // 브라우저에만 저장된 결과는 표시해 두고 주소에 id를 넣지 않음 — 로컬 번호가 클라우드 ID와 겹쳐 공유 링크가 다른 결과를 가리키지 않게(IR-14)
-              const recWithPid = Object.assign({}, record, { project_id: _currentProject?.id, localOnly: true });
-              const saveLocal = localExisting ? genDbUpdate(localExisting.id, recWithPid) : genDbAdd(recWithPid);
-              return saveLocal.then(id => {
-                // 클라우드 미저장은 놓치면 안 되므로 3초 뒤 사라지는 안내가 아닌 오류 알림으로 표시(가이드 5.9, DF-018)
-                showToast('클라우드 저장 실패 — 브라우저에만 저장됨: ' + err.message, 'err');
-                updateHistoryCount();
-                populateFileSelect(id);
-                renderHistoryPage();
-                updateUrlParam(null);
-              });
-            }).catch(localErr => showToast('저장 오류: ' + localErr.message, 'err'));
-          });
-        });
-      } else {
-        const pid = _currentProject?.id ?? null;
-        const localMsg = _currentProject ? '이 브라우저에 저장되었습니다. (클라우드 미연동)' : '이 브라우저에만 저장되었습니다. (프로젝트 미선택)';
-        genDbGetAll().then(async all => {
-          const existing = all.find(r => r.fileName === CURRENT_SOURCE_NAME && (r.project_id ?? null) === pid);
-          const recWithPid = Object.assign({}, record, { project_id: pid, localOnly: true });   // IR-14
-          if (existing) {
-            if (!(await confirmDialog(`같은 파일이 이미 등록되어 있습니다.\n업데이트 됩니다. 계속 진행하시겠습니까?`, { title: '업데이트 확인', okLabel: '업데이트' }))) return;
-            genDbUpdate(existing.id, recWithPid).then(id => {
-              showToast(localMsg, 'ok');
-              updateHistoryCount();
-              populateFileSelect(id);
-              renderHistoryPage();
-              updateUrlParam(null);
-            }).catch(err => showToast('저장 오류: ' + err.message, 'err'));
-          } else {
-            genDbAdd(recWithPid).then(id => {
-              showToast(localMsg, 'ok');
-              updateHistoryCount();
-              populateFileSelect(id);
-              updateUrlParam(null);
-            }).catch(err => showToast('저장 오류: ' + err.message, 'err'));
-          }
-        });
+      const projectId = _currentProject.id;
+      const request = WbsState.beginRequest('analysis-save', { analysis: true, auth: true });
+      const cloudRequested = !!getSupabaseClient();
+      try {
+        const all = cloudRequested ? await WbsServices.analyses.getCombinedHistoryList(projectId) : await genDbGetAll();
+        if (!WbsState.isCurrent(request)) return;
+        const existing = all.find(r => r.fileName === record.fileName && (cloudRequested || (r.project_id ?? null) === projectId));
+        if (existing && !(await confirmDialog(`같은 파일이 이미 등록되어 있습니다.\n업데이트 됩니다. 계속 진행하시겠습니까?`, { title: '업데이트 확인', okLabel: '업데이트' }))) return;
+        if (!WbsState.isCurrent(request)) return;
+        if (cloudRequested) showToast('클라우드에 저장하는 중...', 'info');
+        const result = await WbsServices.analyses.saveFinal(record, projectId, existing ? existing.id : null, cloudRequested);
+        if (!WbsState.isCurrent(request)) return;
+        if (result.cloudError) showToast('클라우드 저장 실패 — 브라우저에만 저장됨: ' + result.cloudError.message, 'err');
+        else showToast(result.localOnly ? '이 브라우저에 저장되었습니다. (클라우드 미연동)' : '클라우드에 저장되었습니다.', 'ok');
+        updateHistoryCount(); populateFileSelect(result.id); renderHistoryPage();
+        updateUrlParam(result.localOnly ? null : result.id);
+      } catch (err) {
+        if (WbsState.isCurrent(request)) showToast('저장 오류: ' + err.message, 'err');
       }
     }
 
     /* ===================== 분석 결과 조회 페이지 ===================== */
     function updateHistoryCount() {
+      const request = WbsState.beginRequest('history-count');
       renderUploadHistory();   // 저장·삭제·프로젝트 전환 때마다 업로드 목록도 함께 갱신(DF-023)
       getCombinedHistoryList().then(list => {
+        if (!WbsState.isCurrent(request)) return;
         const badge = document.getElementById('navCountHistory');
         if (list.length > 0) {
           badge.textContent = list.length;
@@ -3161,7 +2851,7 @@
       const client = getSupabaseClient();
       if (client) {
         // 적용 중인 설정 출처 표시 — 브라우저 저장값이 배포 설정보다 우선(IR-06)
-        const fromBrowser = !!(localStorage.getItem('WBS_SUPABASE_URL') && localStorage.getItem('WBS_SUPABASE_ANON_KEY'));
+        const fromBrowser = WbsServices.supabase.usesBrowserConfig();
         badge.textContent = fromBrowser ? '연동 됨 — 브라우저 설정' : '연동 됨 — 배포 설정';
         badge.className = 'ejs-status-badge ok';
       } else {
@@ -3184,8 +2874,7 @@
             return;
           }
           
-          localStorage.setItem('WBS_SUPABASE_URL', url);
-          localStorage.setItem('WBS_SUPABASE_ANON_KEY', key);
+          WbsServices.supabase.saveBrowserConfig(url, key);
           _supabaseClient = null;
           
           const testClient = getSupabaseClient();
@@ -3194,13 +2883,12 @@
             btnSave.disabled = true; btnSave.textContent = '연결 확인 중…';
             showToast('Supabase 연결을 확인하는 중...', 'info');
             const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('응답 시간 초과(10초)')), 10000));
-            Promise.race([testClient.from('wbs_gen_projects').select('id').limit(1), timeout])
+            Promise.race([WbsServices.supabase.testConnection(testClient), timeout])
               .finally(() => { btnSave.disabled = false; btnSave.textContent = '저장'; })
               .then(({ error }) => {
               if (error) {
                 showToast('연동 실패: ' + error.message, 'err');
-                localStorage.removeItem('WBS_SUPABASE_URL');
-                localStorage.removeItem('WBS_SUPABASE_ANON_KEY');
+                WbsServices.supabase.clearBrowserConfig();
                 _supabaseClient = null;
                 updateSupabaseStatus();
               } else {
@@ -3212,8 +2900,7 @@
               }
             }).catch(err => {
               showToast('연동 실패: ' + err.message, 'err');
-              localStorage.removeItem('WBS_SUPABASE_URL');
-              localStorage.removeItem('WBS_SUPABASE_ANON_KEY');
+              WbsServices.supabase.clearBrowserConfig();
               _supabaseClient = null;
               updateSupabaseStatus();
             });
@@ -3227,8 +2914,7 @@
       if (btnClear) {
         btnClear.addEventListener('click', async () => {
           if (!(await confirmDialog('Supabase 클라우드 설정을 초기화하시겠습니까? (로컬 IndexedDB 데이터는 보존됩니다)', { title: '설정 초기화', okLabel: '초기화' }))) return;
-          localStorage.removeItem('WBS_SUPABASE_URL');
-          localStorage.removeItem('WBS_SUPABASE_ANON_KEY');
+          WbsServices.supabase.clearBrowserConfig();
           _supabaseClient = null;
           document.getElementById('sbUrl').value = '';
           document.getElementById('sbKey').value = '';
@@ -3297,9 +2983,11 @@
     }
 
     function renderMemberImportOptions() {
+      const request = WbsState.beginRequest('member-import');
       const select = document.getElementById('mfImport');
       const projectId = _currentProject?.id ?? null;
       Promise.all([mdbGetEveryMember(), mdbGetAll(), mdbGetProjects()]).then(([everyone, current, projects]) => {
+        if (!WbsState.isCurrent(request)) return;
         // 비활성 프로젝트의 구성원은 불러오기 후보에서 제외(2단계: 다른 프로젝트의 구성원 불러오기에서도 비활성 자료 노출 차단)
         const activeIds = new Set(projects.filter(pr => pr.is_active !== false).map(pr => pr.id));
         const emailKey = m => (m.email || '').trim().toLowerCase();
@@ -3441,10 +3129,11 @@
     }
 
     function renderMembersPage() {
+      const request = WbsState.beginRequest('members');
       if (!document.getElementById('memberTableBody')) return;
       const version = ++memberRenderVersion;
       Promise.all([mdbGetEveryMember(), mdbGetProjects()]).then(([everyone, projects]) => {
-        if (version !== memberRenderVersion) return;
+        if (version !== memberRenderVersion || !WbsState.isCurrent(request)) return;
         _memberRows = everyone;
         _memberProjects = projects;
         if (_currentProject && !projects.some(p => p.id === _currentProject.id)) _memberProjects = [_currentProject, ...projects];
@@ -3515,6 +3204,7 @@
     let historyRenderVersion = 0;
 
     function renderHistoryPage() {
+      const request = WbsState.beginRequest('history');
       const renderVersion = ++historyRenderVersion;
       const sel = document.getElementById('histSearchName');
       if (!sel) return;
@@ -3522,7 +3212,7 @@
       const container = document.getElementById('historyList');
 
       getCombinedHistoryList().then(all => {
-        if (renderVersion !== historyRenderVersion) return;
+        if (renderVersion !== historyRenderVersion || !WbsState.isCurrent(request)) return;
         const badge = document.getElementById('navCountHistory');
         if (badge) {
           badge.textContent = all.length; badge.hidden = !(all.length > 0);
@@ -3586,6 +3276,7 @@
     }
 
     function updateUrlParam(id) {
+      WbsState.setValue('analysisId', id || null);
       try {
         const url = new URL(window.location.href);
         if (id) url.searchParams.set('id', id);
@@ -3614,7 +3305,9 @@
 
 
     function restoreAnalysis(id) {
+      const request = WbsState.beginRequest('analysis-input');
       genDbGet(id).then(r => {
+        if (!WbsState.isCurrent(request)) return;
         if (r && r.tasks) {
           // 프로젝트를 빠르게 전환한 뒤 뒤늦게 도착한 호출이 다른 프로젝트 화면에 이전 프로젝트 데이터를 덮어쓰지 않도록 함(DF-034)
           if (_currentProject && r.project_id != null && r.project_id !== _currentProject.id) {
@@ -3627,7 +3320,8 @@
           const client = getSupabaseClient();
           if (client) {
             showToast('클라우드에서 데이터를 불러오는 중...', 'info');
-            client.from('wbs_gen_analyses').select('*').eq('id', id).maybeSingle().then(({ data, error }) => {
+            WbsServices.analyses.getCloudRecord(id).then(({ data, error }) => {
+              if (!WbsState.isCurrent(request)) return;
               if (error) throw error;
               if (!data) { showToast('저장 레코드를 찾을 수 없습니다.', 'err'); return; }
               if (_currentProject && data.project_id !== _currentProject.id) {
@@ -3681,10 +3375,8 @@
         }
       }
 
-      WBS_DATA = tasks;
-      CURRENT_SOURCE_NAME = r.fileName;
-      CURRENT_FILE_BUFFER = r.fileData;
-      TODAY = startOfDay(parseDate(r.wbsDate));
+      WbsState.setAnalysis({ tasks, sourceName: r.fileName, fileBuffer: r.fileData,
+        baseline: startOfDay(parseDate(r.wbsDate)), analysisId: r.localOnly ? null : id });
       initFilters();
       renderAll();
       document.getElementById('saveBar').classList.remove('visible');   // 이미 저장된 결과를 불러온 것이므로 최종 저장 안내를 띄우지 않음(DF-023)
@@ -3702,7 +3394,7 @@
           const client = getSupabaseClient();
           if (client) {
             showToast('클라우드에서 파일 데이터를 가져오는 중...', 'info');
-            client.from('wbs_gen_analyses').select('file_name, file_data').eq('id', id).maybeSingle()
+            WbsServices.analyses.getCloudFile(id)
               .then(({ data, error }) => {
                 if (error) throw error;
                 if (!data || !data.file_data) { showToast('저장된 파일 데이터가 없습니다.', 'err'); return; }
@@ -3753,7 +3445,7 @@
       };
       if (client) {
         showToast('클라우드에서 삭제 중...', 'info');
-        client.from('wbs_gen_analyses').delete().eq('id', id)
+        WbsServices.analyses.remove(id)
           .then(({ error }) => { if (error) throw error; doDelete(); })
           .catch(err => showToast('클라우드 삭제 오류: ' + err.message, 'err'));
       } else {
@@ -3762,94 +3454,29 @@
     }
 
     /* ===================== Gen IndexedDB (로컬 캐시) ===================== */
-    const GEN_DB_NAME = 'WbsGenDB', GEN_DB_VER = 1;
-    let _genDb = null;
+    const { GEN_DB_NAME, GEN_DB_VER } = WbsServices.cache;
 
-    function initGenDB() {
-      return new Promise((resolve, reject) => {
-        if (_genDb) { resolve(_genDb); return; }
-        const req = indexedDB.open(GEN_DB_NAME, GEN_DB_VER);
-        req.onupgradeneeded = e => {
-          const d = e.target.result;
-          if (!d.objectStoreNames.contains('gen_analyses')) {
-            const s = d.createObjectStore('gen_analyses', { keyPath: 'id', autoIncrement: true });
-            s.createIndex('project_id', 'project_id', { unique: false });
-          }
-          if (!d.objectStoreNames.contains('gen_members')) {
-            const s = d.createObjectStore('gen_members', { keyPath: 'id', autoIncrement: true });
-            s.createIndex('project_id', 'project_id', { unique: false });
-          }
-        };
-        req.onsuccess = e => { _genDb = e.target.result; resolve(_genDb); };
-        req.onerror = e => reject(e.target.error);
-      });
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function initGenDB() { return WbsServices.cache.initGenDB(); }
 
-    function genDbGet(id) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_analyses', 'readonly').objectStore('gen_analyses').get(id);
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genDbGetAll() {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_analyses', 'readonly').objectStore('gen_analyses').getAll();
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genDbAdd(record) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_analyses', 'readwrite').objectStore('gen_analyses').add(record);
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genDbUpdate(id, record) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const rec = Object.assign({}, record, { id });
-        const req = d.transaction('gen_analyses', 'readwrite').objectStore('gen_analyses').put(rec);
-        req.onsuccess = () => resolve(id);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genDbDelete(id) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_analyses', 'readwrite').objectStore('gen_analyses').delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genMembersDbGetAll() {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_members', 'readonly').objectStore('gen_members').getAll();
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genMembersDbAdd(record) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_members', 'readwrite').objectStore('gen_members').add(record);
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genMemberDbPut(id, record) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const rec = Object.assign({}, record, { id });
-        const req = d.transaction('gen_members', 'readwrite').objectStore('gen_members').put(rec);
-        req.onsuccess = () => resolve(id);
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
-    function genMemberDbDelete(id) {
-      return initGenDB().then(d => new Promise((resolve, reject) => {
-        const req = d.transaction('gen_members', 'readwrite').objectStore('gen_members').delete(id);
-        req.onsuccess = () => resolve();
-        req.onerror = e => reject(e.target.error);
-      }));
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genDbGet(id) { return WbsServices.cache.genDbGet(id); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genDbGetAll() { return WbsServices.cache.genDbGetAll(); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genDbAdd(record) { return WbsServices.cache.genDbAdd(record); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genDbUpdate(id, record) { return WbsServices.cache.genDbUpdate(id, record); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genDbDelete(id) { return WbsServices.cache.genDbDelete(id); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genMembersDbGetAll() { return WbsServices.cache.genMembersDbGetAll(); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genMembersDbAdd(record) { return WbsServices.cache.genMembersDbAdd(record); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genMemberDbPut(id, record) { return WbsServices.cache.genMemberDbPut(id, record); }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function genMemberDbDelete(id) { return WbsServices.cache.genMemberDbDelete(id); }
 
     /* ===================== 프로젝트 관리 ===================== */
     // 화면 상단 전환 버튼은 등록된(활성) 프로젝트 중 하나를 고르는 단순 팝업만 연다(추가·수정·활성화 등은 "프로젝트 관리" 메뉴, 2026-12-29)
@@ -3871,7 +3498,7 @@
       const client = getSupabaseClient();
       if (!client) { box.innerHTML = '<div class="proj-empty">Supabase 연결이 필요합니다.</div>'; return; }
       box.innerHTML = '<div class="proj-empty">불러오는 중…</div>';
-      client.from('wbs_gen_projects').select('*').eq('is_active', true).order('name').then(({ data, error }) => {
+      WbsServices.projects.list(true).then(({ data, error }) => {
         if (error) { showToast('프로젝트 목록 오류: ' + (error?.message || String(error)), 'err'); return; }
         const list = data || [];
         if (list.length === 0) { box.innerHTML = '<div class="proj-empty">등록된 프로젝트가 없습니다.</div>'; return; }
@@ -3992,9 +3619,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
 
-      const promise = editId
-        ? client.from('wbs_gen_projects').update(record).eq('id', Number(editId)).select().single()
-        : client.from('wbs_gen_projects').insert(record).select().single();
+      const promise = WbsServices.projects.save(record, editId);
 
       promise.then(({ data, error }) => {
         if (error) throw error;
@@ -4023,21 +3648,22 @@
     }
 
     function selectProject(project) {
-      _currentProject = project;
-      localStorage.setItem(GEN_PROJECT_KEY, String(project.id));
+      WbsState.selectProject(project, startOfDay(new Date()));
+      WbsState.rememberProject(project.id);
       updateUrlParam(null); // 다른 프로젝트의 ?id= 파라미터 제거
       updateShareLinkParams(null, null); // 다른 프로젝트의 공유 링크(?project=&item=)도 제거
       updateProjectUI();
       closeProjSwitchModal();
       closeProjAddForm();
-      WBS_DATA = []; CURRENT_SOURCE_NAME = ''; CURRENT_FILE_BUFFER = null;
-      TODAY = startOfDay(new Date());
+      // 분석 초기화는 WbsState.selectProject에서 한 번에 처리합니다.
       // 이전 프로젝트의 파일 정보가 저장 바에 남지 않게 숨김(IR-11)
       document.getElementById('saveBar').classList.remove('visible');
       initFilters(); renderAll();
       resetMemberFilter();
       updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage(); renderPostPage('weekly'); renderPostPage('minutes');
+      const request = WbsState.beginRequest('project-latest');
       getCombinedHistoryList().then(all => {
+        if (!WbsState.isCurrent(request)) return;
         const latest = all
           .filter(r => r.wbsDate && parseDate(r.wbsDate))
           .sort((a, b) => b.wbsDate.localeCompare(a.wbsDate))[0];
@@ -4063,7 +3689,7 @@
         return;
       }
       tbody.innerHTML = '<tr><td colspan="6" class="table-empty">불러오는 중…</td></tr>';
-      client.from('wbs_gen_projects').select('*').order('name').then(({ data, error }) => {
+      WbsServices.projects.list().then(({ data, error }) => {
         if (error) {
           const m = error?.message || String(error);
           if (m.includes('does not exist') || m.includes('relation')) {
@@ -4147,7 +3773,7 @@
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return false; }
       const patch = makeActive ? { is_active: true, deactivated_at: null } : { is_active: false, deactivated_at: new Date().toISOString() };
-      const { data, error } = await client.from('wbs_gen_projects').update(patch).eq('id', p.id).select().single();
+      const { data, error } = await WbsServices.projects.patch(p.id, patch);
       if (error) { showToast('상태 변경 오류: ' + error.message, 'err'); return false; }
       showToast(`"${p.name}" 프로젝트가 ${verb}되었습니다.`, 'ok');
       if (_currentProject && _currentProject.id === p.id) { _currentProject = data; updateProjectUI(); }
@@ -4168,14 +3794,14 @@
     function doDeleteProject(id) {
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
-      client.from('wbs_gen_projects').delete().eq('id', id).then(({ error }) => {
+      WbsServices.projects.remove(id).then(({ error }) => {
         if (error) { showToast('삭제 오류: ' + error.message, 'err'); return; }
         purgeProjectCache(id);   // 브라우저 캐시까지 정리(2단계 캐시 무효화)
         showToast('프로젝트가 삭제되었습니다.', '');
         if (_currentProject && _currentProject.id === id) {
           // 삭제한 프로젝트의 데이터가 화면에 남지 않도록 비우고, 팝업은 열어 둬 다른 프로젝트를 고르게 함(DF-007)
           _currentProject = null;
-          localStorage.removeItem(GEN_PROJECT_KEY);
+          WbsState.forgetProject();
           updateProjectUI();
           updateUrlParam(null);
           updateShareLinkParams(null, null);
@@ -4190,14 +3816,8 @@
     }
 
     // 삭제한 프로젝트의 IndexedDB 캐시(분석 결과·구성원)를 함께 지움 — 되살아나 보이는 것을 막음(2단계 캐시 무효화)
-    function purgeProjectCache(projectId) {
-      genDbGetAll().then(all => {
-        all.filter(r => r.project_id === projectId).forEach(r => genDbDelete(r.id).catch(() => {}));
-      }).catch(() => {});
-      genMembersDbGetAll().then(all => {
-        all.filter(m => m.project_id === projectId).forEach(m => genMemberDbDelete(m.id).catch(() => {}));
-      }).catch(() => {});
-    }
+    // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
+    function purgeProjectCache(projectId) { return WbsServices.cache.purgeProjectCache(projectId).catch(() => {}); }
 
     document.addEventListener('keydown', ev => {
       if (ev.key === 'Escape' && document.getElementById('projSwitchOverlay').classList.contains('open')) closeProjSwitchModal();
@@ -4231,7 +3851,9 @@
     renderAll();
 
     // 구버전 저장소 WbsAnalysisDB는 코드에서 제거하고 사용자 브라우저의 기존 공간은 건드리지 않음(DF-029)
+    const startupRequest = WbsState.beginRequest('startup');
     initGenDB().then(() => {
+      if (!WbsState.isCurrent(startupRequest)) return;
       updateSupabaseStatus();
       initSupabaseEvents();
 
@@ -4239,14 +3861,17 @@
 
       // 프로젝트가 로드된 후 분석 데이터를 복원하는 공통 함수
       function afterProjectLoaded(proj, initId) {
+        if (!WbsState.isCurrent(startupRequest)) return;
         _currentProject = proj;
-        localStorage.setItem(GEN_PROJECT_KEY, String(proj.id));
+        WbsState.rememberProject(proj.id);
         updateProjectUI();
         updateHistoryCount();
         populateFileSelect();
         renderMembersPage();
 
+        const request = WbsState.beginRequest('project-latest');
         const doLoadLatest = () => getCombinedHistoryList().then(all => {
+          if (!WbsState.isCurrent(request)) return;
           const latest = all
             .filter(r => r.wbsDate && parseDate(r.wbsDate))
             .sort((a, b) => {
@@ -4258,8 +3883,9 @@
         }).catch(() => goToStart());
 
         if (initId && client) {
-          client.from('wbs_gen_analyses').select('id, project_id').eq('id', Number(initId)).maybeSingle()
+          WbsServices.analyses.getProjectRef(initId)
             .then(({ data }) => {
+              if (!WbsState.isCurrent(request)) return;
               if (data && data.project_id === proj.id) restoreAnalysis(Number(initId));
               else { updateUrlParam(null); doLoadLatest(); }
             }).catch(() => doLoadLatest());
@@ -4271,10 +3897,10 @@
       // ?id= 파라미터로 분석 레코드를 역추적해 프로젝트 자동 로드 (인증 불요)
       function tryLoadByAnalysisId(initId, fallback) {
         if (!initId || !client) { fallback(); return; }
-        client.from('wbs_gen_analyses').select('id, project_id').eq('id', Number(initId)).maybeSingle()
+        WbsServices.analyses.getProjectRef(initId)
           .then(({ data }) => {
             if (!data || !data.project_id) { fallback(); return; }
-            return client.from('wbs_gen_projects').select('*').eq('id', data.project_id).single()
+            return WbsServices.projects.get(data.project_id, true)
               .then(({ data: proj, error }) => {
                 if (error || !proj) { fallback(); return; }
                 afterProjectLoaded(proj, initId);
@@ -4288,7 +3914,7 @@
         // 접속 실패는 "프로젝트 없음"과 구분해 알림 — 빈 화면만 보이지 않게(IR-16)
         const notifyFail = msg => showToast('클라우드(Supabase)에 접속하지 못했습니다. 네트워크 또는 연결 설정을 확인하세요. (' + msg + ')', 'err');
         // 자동 선택에서도 비활성 프로젝트가 노출되지 않도록 활성 프로젝트만 대상으로 함(2단계)
-        client.from('wbs_gen_projects').select('*').eq('is_active', true).order('id').limit(1)
+        WbsServices.projects.firstActive()
           .then(({ data, error }) => {
             if (error) { notifyFail(error.message); goToStart(); return; }
             if (!data || data.length === 0) { goToStart(); return; }
@@ -4299,14 +3925,14 @@
       // 숫자가 아닌 ?id=(abc, <script> 등)는 조회하지 않음 — NaN으로 조회하면 Supabase 400 오류(DF-014)
       const rawInitId = new URLSearchParams(window.location.search).get('id');
       const initId = /^\d+$/.test(rawInitId || '') ? rawInitId : null;
-      const savedProjId = localStorage.getItem(GEN_PROJECT_KEY);
+      const savedProjId = WbsState.getSavedProject();
       // 새 공유 주소(?project=&item=#메뉴) — 요구사항 명세서·주간보고서·회의록 공통. 기존 ?id= 체계보다 우선(03 설계서 6장)
       const rawLinkProjectId = new URLSearchParams(window.location.search).get('project');
       const linkProjectId = /^\d+$/.test(rawLinkProjectId || '') ? Number(rawLinkProjectId) : null;
 
       function tryLoadByShareLink(fallback) {
         if (!linkProjectId || !client) { fallback(); return; }
-        client.from('wbs_gen_projects').select('*').eq('id', linkProjectId).maybeSingle()
+        WbsServices.projects.get(linkProjectId)
           .then(({ data: proj }) => {
             if (!proj) { showToast('해당 자료를 찾을 수 없습니다.', 'err'); fallback(); return; }
             afterProjectLoaded(proj, null);   // WBS 분석 id는 이 링크와 무관하므로 전달하지 않음
@@ -4317,7 +3943,7 @@
       function loadSavedProject() {
         if (!savedProjId) { tryAutoLoadFirstProject(initId); return; }
         const load = client
-          ? client.from('wbs_gen_projects').select('*').eq('id', Number(savedProjId)).maybeSingle()
+          ? WbsServices.projects.get(savedProjId)
               .then(({ data, error }) => {
                 if (data) return data;
                 // 프로젝트가 실제로 없을 때(0건, PGRST116)만 저장값을 지우고, 접속 오류면 다음 접속을 위해 유지(DF-019)
@@ -4329,7 +3955,7 @@
 
         load.then(proj => afterProjectLoaded(proj, initId))
           .catch(e => {
-            if (e && e.notFound) localStorage.removeItem(GEN_PROJECT_KEY);
+            if (e && e.notFound) WbsState.forgetProject();
             tryAutoLoadFirstProject(initId);
           });
       }

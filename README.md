@@ -6,6 +6,8 @@
 
 - 진입점: `index.html` → `js/main.js` (빌드 없는 Vanilla JS, ES modules)
 - 업무 로직: `js/domain/`의 날짜·일정·WBS 파싱·요구사항·보고·검증 모듈
+- 연동 서비스: `js/services/`의 Supabase·IndexedDB·분석·프로젝트·구성원·요구사항·게시판·첨부·메일 모듈
+- 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
 - 화면: `js/app.js`, `css/style.css`. 화면 이전 중에는 `app.js`의 임시 어댑터가 기존 전역 호출을 연결합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`
 - 데이터베이스: Supabase 스키마 `wbs_gen` (테이블 `wbs_gen_projects`, `wbs_gen_members`, `wbs_gen_analyses`). 새 환경은 `sql/supabase_setup_wbs_gen.sql`로 생성
@@ -47,13 +49,13 @@
 
 프로젝트 폴더에서 `python3 -m http.server 8777`을 실행하고 `http://localhost:8777`로 접속합니다. ES module을 사용하므로 HTML 파일을 직접 여는 대신 HTTP 서버를 사용합니다.
 
-업무 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다.
+업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs
 ```
 
-배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`을 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
+배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
 
 로컬에서도 같은 방식으로 실제 발송을 시험할 수 있습니다. `config/emailjs.config.js` 또는 메일 메뉴의 브라우저 설정에 세 식별자를 입력하고, EmailJS의 허용 도메인에 `http://localhost`를 추가한 뒤 로컬 서버 주소로 접속하세요. `file://` 주소는 EmailJS의 도메인 제한에 걸릴 수 있어 권장하지 않습니다.
 
