@@ -994,23 +994,26 @@
             <li class="breadcrumb-item current" aria-current="page">구성원 관리</li>
           </ol>
         </div>
-        <div class="card">
+        <div class="card search-filter-card" id="memberSearchCard">
+          <div class="filter-row">
+            <span class="filter-row-label">프로젝트</span>
+            <select id="memberFilterProject" aria-label="프로젝트"></select>
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="memberFilterKeyword" placeholder="프로젝트, 이름, 역할, 직책, 이메일, 연락처 검색" aria-label="구성원 검색" onkeydown="if(event.key==='Enter'){event.preventDefault();onMemberSearchClick();}">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search" type="button" onclick="onMemberSearchClick()">검색</button>
+            <button class="btn btn-secondary" type="button" onclick="onMemberResetClick()">초기화</button>
+          </div>
+        </div>
+        <div class="card card-with-fab">
           <div class="card-header">
             <h2 class="card-title">프로젝트 구성원</h2>
             <div class="card-meta">
               <span class="member-toolbar-left">총 <strong id="memberCountLabel">0</strong>명</span>
-              <button class="btn btn-critical-primary" type="button" onclick="toggleMemberForm()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-                구성원 추가
-              </button>
             </div>
-          </div>
-
-          <div class="filter-row member-filter-row">
-            <span class="filter-row-label">프로젝트</span>
-            <select id="memberFilterProject" aria-label="프로젝트" onchange="onMemberFilterProjectChange(this.value)"></select>
-            <span class="filter-row-label">검색어</span>
-            <input type="text" id="memberFilterKeyword" placeholder="프로젝트, 이름, 역할, 직책, 이메일, 연락처 검색" aria-label="구성원 검색" oninput="resetListPage('members'); renderMemberTable()">
           </div>
 
           <!-- 추가/수정 폼 -->
@@ -1072,6 +1075,11 @@
               </tbody>
             </table>
           </div>
+
+          <button class="btn btn-critical-primary btn-fab" type="button" onclick="toggleMemberForm()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+            구성원 추가
+          </button>
         </div>
       </section>
 

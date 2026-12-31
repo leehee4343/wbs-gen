@@ -3686,6 +3686,8 @@
     let _memberRows = [];
     let _memberProjects = [];
     let _memberFilterProject = null;
+    // 검색어 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(관리자 전용 메뉴 검색 UI 통일, 2026-12-31)
+    let _memberKeyword = '';
     let memberRenderVersion = 0;
 
     function memberProjectName(projectId) {
@@ -3694,12 +3696,22 @@
 
     function resetMemberFilter() {
       _memberFilterProject = null;
+      _memberKeyword = '';
       resetListPage('members');
       document.getElementById('memberFilterKeyword').value = '';
     }
 
-    function onMemberFilterProjectChange(value) {
+    function onMemberSearchClick() {
+      const value = document.getElementById('memberFilterProject').value;
       _memberFilterProject = value === 'all' ? 'all' : Number(value);
+      _memberKeyword = document.getElementById('memberFilterKeyword').value;
+      resetListPage('members');
+      renderMemberTable();
+    }
+
+    function onMemberResetClick() {
+      _memberFilterProject = null;
+      _memberKeyword = '';
       resetListPage('members');
       renderMemberTable();
     }
@@ -3732,7 +3744,9 @@
         + _memberProjects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
       select.value = isAll ? 'all' : String(filter ?? 'all');
 
-      const keyword = document.getElementById('memberFilterKeyword').value.trim().toLowerCase();
+      const kwInput = document.getElementById('memberFilterKeyword');
+      if (kwInput) kwInput.value = _memberKeyword;
+      const keyword = _memberKeyword.trim().toLowerCase();
       const digits = /^[0-9\- ]+$/.test(keyword) ? keyword.replace(/\D/g, '') : '';
       const matches = m => {
         const text = [memberProjectName(m.project_id), m.name, m.role, m.title, m.email, m.phone].map(v => (v || '').toLowerCase());

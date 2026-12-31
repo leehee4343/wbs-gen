@@ -931,7 +931,6 @@ a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line)
 .filter-row select { min-width: 160px; }
 .filter-row input { flex: 1; min-width: 220px; max-width: 360px; }
 .filter-row input[type="date"] { flex: 0 0 auto; width: 160px; min-width: 0; max-width: none; }
-.member-filter-row { margin-bottom: 16px; }
 /* 검색 필터 카드: 조건 입력 행 + 검색 버튼 행을 분리하고, 버튼 행은 카드 오른쪽 끝으로 정렬(DESIGN_GUIDE.md 5.2) */
 .search-filter-card { gap: 0; }
 .search-filter-card .filter-row + .filter-row { margin-top: 12px; }
