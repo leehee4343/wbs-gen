@@ -21,7 +21,9 @@ export function createRequirementsFeature({ document: browserDocument, window, s
   function getSignal() { return currentSignal; }
   const ports = { model, document, window, state, services, domain, ui, lifetime, getApi: () => api, stopResize, setResizeStop, getSignal };
   api = Object.assign({}, actions, createRequirementsModel(ports), createRequirementsView(ports),
-    createRequirementsActions(ports), createRequirementsWorkbook(ports));
+    createRequirementsActions(ports), createRequirementsWorkbook(ports), { refreshCurrent });
+  // DF-044: 전체 교체·삭제 뒤 현재 보이는 카드 또는 표를 갱신합니다.
+  function refreshCurrent() { return currentPage === 'p-req-table' ? api.renderReqTablePage() : api.renderReqPage(); }
   function authorize(run, message) {
     const token = lifetime.begin('authorize', { auth: false });
     return ui.auth.requireAuthThen(() => { if (lifetime.isCurrent(token)) run(); }, message);

@@ -195,7 +195,8 @@ async function confirmReqReplace() {
   }
   closeReqReplaceModal();
   model._reqLoadedProjectId = null; // 강제로 다시 불러오도록
-  await renderReqPage();
+  // DF-044: 숨겨진 카드 대신 현재 요구사항 화면에 결과를 반영합니다.
+  await getApi().refreshCurrent();
 }
 
 async function onClickReqDeleteAll() {
@@ -229,7 +230,8 @@ async function onClickReqDeleteAll() {
   }
   showToast('요구사항을 모두 삭제했습니다.', 'ok');
   model._reqLoadedProjectId = null; // 강제로 다시 불러오도록
-  await renderReqPage();
+  // DF-044: 숨겨진 카드 대신 현재 요구사항 화면에 결과를 반영합니다.
+  await getApi().refreshCurrent();
 }
   return { reqLoadForProject, startReqEdit, onClickReqAdd, cancelReqForm, saveReqForm, onClickReqDelete, onClickReqUpload, onReqFileSelected, openReqUploadErrorModal, closeReqUploadErrorModal, openReqReplaceModal, closeReqReplaceModal, confirmReqReplace, onClickReqDeleteAll };
 }
