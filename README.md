@@ -8,6 +8,8 @@
 - 업무 로직: `js/domain/`의 날짜·일정·WBS 파싱·요구사항·보고·검증 모듈
 - 연동 서비스: `js/services/`의 Supabase·IndexedDB·분석·프로젝트·구성원·요구사항·게시판·첨부·메일 모듈
 - 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
+- 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증과 의존성 조립 관리
+- 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
 - 화면: `js/app.js`, `css/style.css`. 화면 이전 중에는 `app.js`의 임시 어댑터가 기존 전역 호출을 연결합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`
 - 데이터베이스: Supabase 스키마 `wbs_gen` (테이블 `wbs_gen_projects`, `wbs_gen_members`, `wbs_gen_analyses`). 새 환경은 `sql/supabase_setup_wbs_gen.sql`로 생성
@@ -52,10 +54,12 @@
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs
 ```
 
-배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
+배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
+
+현재 레지스트리는 기존 18개 화면 DOM을 사용합니다. 라우터는 `mount`·`update`·`unmount`와 `AbortSignal` 계약을 제공하고, 아직 이전하지 않은 화면은 기존 렌더 함수를 호출합니다. 화면별 HTML·이벤트·편집기 이전은 후속 단계에서 진행합니다. 뷰 로더는 main에서 고정 등록한 정적 자원만 허용하며 로드 실패 시 현재 화면을 유지하고 다시 선택하여 재시도할 수 있습니다.
 
 로컬에서도 같은 방식으로 실제 발송을 시험할 수 있습니다. `config/emailjs.config.js` 또는 메일 메뉴의 브라우저 설정에 세 식별자를 입력하고, EmailJS의 허용 도메인에 `http://localhost`를 추가한 뒤 로컬 서버 주소로 접속하세요. `file://` 주소는 EmailJS의 도메인 제한에 걸릴 수 있어 권장하지 않습니다.
 

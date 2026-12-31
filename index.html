@@ -33,7 +33,7 @@
         <img src="img/logo.png" alt="" class="header-logo">
         <span class="system-name">프로젝트 관리</span>
       </div>
-      <button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="메뉴 접기" aria-expanded="true">
+      <button class="sidebar-toggle" type="button" data-ui-action="sidebar-toggle" aria-label="메뉴 접기" aria-expanded="true">
         <svg class="toggle-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
         <svg class="toggle-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
@@ -56,7 +56,7 @@
       </div>
       <span class="header-sep" aria-hidden="true"></span>
       <div class="header-group admin-auth-group">
-        <button class="btn btn-secondary" type="button" id="adminLoginBtn" onclick="onClickAdminLogin()">
+        <button class="btn btn-secondary" type="button" id="adminLoginBtn" data-ui-action="admin-login">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
           관리자 로그인
         </button>
@@ -64,7 +64,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="15.5" r="1.5" /></svg>
           관리자
         </span>
-        <button class="btn btn-secondary" type="button" id="adminLogoutBtn" onclick="onClickAdminLogout()" hidden>로그아웃</button>
+        <button class="btn btn-secondary" type="button" id="adminLogoutBtn" data-ui-action="admin-logout" hidden>로그아웃</button>
       </div>
     </div>
   </header>
@@ -1249,11 +1249,11 @@
   </div>
 
   <!-- ===== 관리자 비밀번호 모달 ===== -->
-  <div id="authOverlay" class="modal-backdrop modal-top" onclick="if(event.target===this)closeAuthModal()" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-hidden="true">
+  <div id="authOverlay" class="modal-backdrop modal-top" data-ui-backdrop="auth-close" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-hidden="true">
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
         <h2 class="modal-title" id="authTitle">관리자 접근 확인</h2>
-        <button class="modal-close" type="button" onclick="closeAuthModal()" aria-label="닫기">&times;</button>
+        <button class="modal-close" type="button" data-ui-action="auth-close" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
         <div class="notice-box info" id="authNoticeBox" role="note">
@@ -1268,8 +1268,8 @@
           <label class="auth-field-label" for="authPwInput">관리자 비밀번호<span class="required">*</span></label>
           <div class="auth-password-wrap">
             <input type="password" id="authPwInput" placeholder="비밀번호를 입력해 주세요" maxlength="20" autocomplete="current-password"
-                   onkeydown="if(event.key==='Enter')submitAuth()" aria-describedby="authError">
-            <button class="auth-password-toggle" type="button" onclick="toggleAuthPassword()" aria-label="비밀번호 표시" aria-pressed="false">
+                   aria-describedby="authError">
+            <button class="auth-password-toggle" type="button" data-ui-action="auth-password" aria-label="비밀번호 표시" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></svg>
             </button>
           </div>
@@ -1277,8 +1277,8 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" type="button" onclick="submitAuth()">접근하기</button>
-        <button class="btn btn-secondary" type="button" onclick="closeAuthModal()">취소</button>
+        <button class="btn btn-primary" type="button" data-ui-action="auth-submit">접근하기</button>
+        <button class="btn btn-secondary" type="button" data-ui-action="auth-close">취소</button>
       </div>
     </div>
   </div>
@@ -1302,11 +1302,11 @@
   </div>
 
   <!-- 확인 모달: 브라우저 기본 confirm 대신(가이드 5.9 확인은 모달, 15.5 confirmDialog 형식, UI-04) -->
-  <div id="confirmOverlay" class="modal-backdrop modal-top" onclick="if(event.target===this)resolveConfirm(false)" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" aria-hidden="true">
+  <div id="confirmOverlay" class="modal-backdrop modal-top" data-ui-backdrop="confirm-no" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" aria-hidden="true">
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
         <h2 class="modal-title" id="confirmTitle">확인</h2>
-        <button class="modal-close" type="button" onclick="resolveConfirm(false)" aria-label="닫기">&times;</button>
+        <button class="modal-close" type="button" data-ui-action="confirm-no" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
         <div class="notice-box warning" role="note">
@@ -1317,18 +1317,18 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" type="button" id="confirmOk" onclick="resolveConfirm(true)">확인</button>
-        <button class="btn btn-secondary" type="button" id="confirmCancel" onclick="resolveConfirm(false)">취소</button>
+        <button class="btn btn-primary" type="button" id="confirmOk" data-ui-action="confirm-yes">확인</button>
+        <button class="btn btn-secondary" type="button" id="confirmCancel" data-ui-action="confirm-no">취소</button>
       </div>
     </div>
   </div>
 
   <!-- 복사 대체 모달: 클립보드 사용이 막힌 경우 브라우저 기본 prompt 대신(UI-04) -->
-  <div id="copyOverlay" class="modal-backdrop modal-top" onclick="if(event.target===this)closeCopyDialog()" role="dialog" aria-modal="true" aria-labelledby="copyTitle" aria-hidden="true">
+  <div id="copyOverlay" class="modal-backdrop modal-top" data-ui-backdrop="copy-close" role="dialog" aria-modal="true" aria-labelledby="copyTitle" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
         <h2 class="modal-title" id="copyTitle">복사할 내용</h2>
-        <button class="modal-close" type="button" onclick="closeCopyDialog()" aria-label="닫기">&times;</button>
+        <button class="modal-close" type="button" data-ui-action="copy-close" aria-label="닫기">&times;</button>
       </div>
       <div class="modal-body">
         <div class="notice-box info" role="note">
@@ -1341,7 +1341,7 @@
         <textarea id="copyText" class="copy-text" readonly rows="8"></textarea>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" type="button" onclick="closeCopyDialog()">닫기</button>
+        <button class="btn btn-secondary" type="button" data-ui-action="copy-close">닫기</button>
       </div>
     </div>
   </div>

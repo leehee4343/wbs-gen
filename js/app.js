@@ -9,7 +9,6 @@
     /* ===================== 프로젝트 전역 상태 ===================== */
     _currentProject = null; // { id, name, description, start_date, end_date }
     const GEN_PROJECT_KEY = 'WBS_GEN_CURRENT_PROJECT_ID';
-    let _authCallback = null; // requireAuthThen 용 콜백
 
     /* ===================== Supabase 클라우드 연동 유틸 ===================== */
     _supabaseClient = null;
@@ -32,65 +31,32 @@
     CURRENT_SOURCE_NAME = "";
 
     /* 목록 공통: 10·30·50·100개씩 보기 + 페이징(가이드 5.3.4의 표시 형식) */
-    const LIST_PAGE_SIZES = [10, 30, 50, 100];
-    const _listStates = {};
+    const LIST_PAGE_SIZES = WbsRuntime.pagination.LIST_PAGE_SIZES;
 
-    function listState(key) {
-      return _listStates[key] || (_listStates[key] = { page: 1, size: LIST_PAGE_SIZES[0], rerender: null });
-    }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function listState(...args) { return WbsRuntime.pagination.listState(...args); }
 
-    function resetListPage(key) { listState(key).page = 1; }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function resetListPage(...args) { return WbsRuntime.pagination.resetListPage(...args); }
 
-    function listPageCount(key, total) { return Math.max(1, Math.ceil(total / listState(key).size)); }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function listPageCount(...args) { return WbsRuntime.pagination.listPageCount(...args); }
 
-    function listSlice(key, rows) {
-      const st = listState(key);
-      st.page = Math.min(Math.max(1, st.page), listPageCount(key, rows.length));
-      return rows.slice((st.page - 1) * st.size, st.page * st.size);
-    }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function listSlice(...args) { return WbsRuntime.pagination.listSlice(...args); }
 
-    function listOffset(key) { const st = listState(key); return (st.page - 1) * st.size; }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function listOffset(...args) { return WbsRuntime.pagination.listOffset(...args); }
 
-    function changeListPage(key, page) { const st = listState(key); st.page = page; st.rerender(); }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function changeListPage(...args) { return WbsRuntime.pagination.changeListPage(...args); }
 
-    function changeListSize(key, size) { const st = listState(key); st.size = Number(size); st.page = 1; st.rerender(); }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function changeListSize(...args) { return WbsRuntime.pagination.changeListSize(...args); }
 
     // anchor(표 래퍼 또는 목록 영역) 위에 건수 선택, 아래에 페이지 번호를 그린다
-    function renderListControls(key, anchor, total, rerender) {
-      const st = listState(key);
-      st.rerender = rerender;
-      const pages = listPageCount(key, total);
-      st.page = Math.min(Math.max(1, st.page), pages);
-
-      let top = document.getElementById('listTop-' + key);
-      let bottom = document.getElementById('listPager-' + key);
-      if (!top) {
-        top = document.createElement('div');
-        top.id = 'listTop-' + key;
-        top.className = 'list-controls';
-        anchor.before(top);
-        bottom = document.createElement('nav');
-        bottom.id = 'listPager-' + key;
-        bottom.className = 'pagination-controls';
-        bottom.setAttribute('aria-label', '목록 페이지 이동');
-        anchor.after(bottom);
-      }
-      top.innerHTML = `<span class="grid-page-summary">${total ? st.page : 0} / ${total ? pages : 0} (총 ${total}개)</span>`
-        + `<select class="form-control select-per-page" aria-label="목록 표시 개수" onchange="changeListSize('${key}', this.value)">`
-        + LIST_PAGE_SIZES.map(n => `<option value="${n}"${n === st.size ? ' selected' : ''}>${n}개씩</option>`).join('')
-        + '</select>';
-
-      const first = Math.floor((st.page - 1) / 10) * 10 + 1;
-      const last = Math.min(first + 9, pages);
-      const nav = (label, text, target, disabled) =>
-        `<button type="button" class="btn-page-nav" aria-label="${label}"${disabled ? ' disabled' : ''} onclick="changeListPage('${key}', ${target})">${text}</button>`;
-      let html = nav('첫 페이지', '&lt;&lt;', 1, st.page === 1) + nav('이전 페이지', '&lt;', st.page - 1, st.page === 1);
-      for (let n = first; n <= last; n++) {
-        html += `<button type="button" class="btn-page-num${n === st.page ? ' active' : ''}" aria-label="${n} 페이지"${n === st.page ? ' aria-current="page"' : ''} onclick="changeListPage('${key}', ${n})">${n}</button>`;
-      }
-      html += nav('다음 페이지', '&gt;', st.page + 1, st.page === pages) + nav('마지막 페이지', '&gt;&gt;', pages, st.page === pages);
-      bottom.innerHTML = html;
-    }
+    // COR-003: 공통 실제 구현은 js/ui/pagination.js, 8단계까지 기존 호출 연결.
+    function renderListControls(...args) { return WbsRuntime.pagination.renderListControls(...args); }
 
     /* === wbs_gen_analyses 기반 저장/조회 (프로젝트 범용) === */
 
@@ -492,134 +458,53 @@
     document.getElementById('filterStatus').addEventListener('change', renderAllTable);
     document.getElementById('filterKeyword').addEventListener('input', renderAllTable);
 
-    function toggleSidebar() {
-      const collapsed = document.body.classList.toggle('sidebar-collapsed');
-      const btn = document.querySelector('.sidebar-toggle');
-      btn.setAttribute('aria-expanded', String(!collapsed));
-      btn.setAttribute('aria-label', collapsed ? '메뉴 펼치기' : '메뉴 접기');
-    }
+    // COR-003: 공통 실제 구현은 js/ui/shell.js, 8단계까지 기존 호출 연결.
+    function toggleSidebar(...args) { return WbsRuntime.shell.toggleSidebar(...args); }
 
     /* 확인 모달 — 브라우저 기본 confirm 대신(가이드 5.9·15.5, UI-04)
        확인 버튼은 동작에 맞춰 Delete(삭제)·Primary(업데이트·초기화), 취소는 맨 오른쪽, 기본 포커스는 취소 */
-    let _confirmResolve = null, _confirmReturnFocus = null;
-    function confirmDialog(message, { title = '확인', okLabel = '확인', okClass = 'btn-primary' } = {}) {
-      if (_confirmResolve) _confirmResolve(false);
-      const overlay = document.getElementById('confirmOverlay');
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
-      const ok = document.getElementById('confirmOk');
-      ok.textContent = okLabel; ok.className = 'btn ' + okClass;
-      _confirmReturnFocus = document.activeElement;
-      setModalOpen(overlay, true);
-      setTimeout(() => document.getElementById('confirmCancel').focus(), 30);
-      return new Promise(resolve => { _confirmResolve = resolve; });
-    }
-    function resolveConfirm(value) {
-      const overlay = document.getElementById('confirmOverlay');
-      if (!overlay.classList.contains('open')) return;
-      setModalOpen(overlay, false);
-      const r = _confirmResolve; _confirmResolve = null;
-      if (_confirmReturnFocus && _confirmReturnFocus.focus) _confirmReturnFocus.focus();
-      if (r) r(value);
-    }
+    // COR-003: 공통 실제 구현은 js/ui/dialogs.js, 8단계까지 기존 호출 연결.
+    function confirmDialog(...args) { return WbsRuntime.dialogs.confirmDialog(...args); }
+    // COR-003: 공통 실제 구현은 js/ui/dialogs.js, 8단계까지 기존 호출 연결.
+    function resolveConfirm(...args) { return WbsRuntime.dialogs.resolveConfirm(...args); }
     /* 복사 대체 모달 — 클립보드가 막힌 경우 브라우저 기본 prompt 대신(UI-04) */
-    function copyFallbackDialog(text, title = '복사할 내용') {
-      document.getElementById('copyTitle').textContent = title;
-      const ta = document.getElementById('copyText'); ta.value = text;
-      setModalOpen(document.getElementById('copyOverlay'), true);
-      setTimeout(() => { ta.focus(); ta.select(); }, 30);
-    }
-    function closeCopyDialog() { setModalOpen(document.getElementById('copyOverlay'), false); }
-    // 위에 열린 모달부터 Esc로 닫음 — 아래 모달의 Esc 처리보다 먼저(window 캡처 단계)
-    window.addEventListener('keydown', ev => {
-      if (ev.key !== 'Escape') return;
-      if (document.getElementById('confirmOverlay').classList.contains('open')) { ev.stopPropagation(); resolveConfirm(false); }
-      else if (document.getElementById('copyOverlay').classList.contains('open')) { ev.stopPropagation(); closeCopyDialog(); }
-      else if (document.getElementById('reqReplaceOverlay').classList.contains('open')) { ev.stopPropagation(); closeReqReplaceModal(); }
-      else if (document.getElementById('reqUploadErrorOverlay').classList.contains('open')) { ev.stopPropagation(); closeReqUploadErrorModal(); }
-    }, true);
-
+    // COR-003: 공통 실제 구현은 js/ui/dialogs.js, 8단계까지 기존 호출 연결.
+    function copyFallbackDialog(...args) { return WbsRuntime.dialogs.copyFallbackDialog(...args); }
+    // COR-003: 공통 실제 구현은 js/ui/dialogs.js, 8단계까지 기존 호출 연결.
+    function closeCopyDialog(...args) { return WbsRuntime.dialogs.closeCopyDialog(...args); }
     /* 모달 열림 상태 (가이드 5.8: 배경 스크롤 잠금 · aria-hidden 갱신) */
-    function setModalOpen(overlay, open) {
-      overlay.classList.toggle('open', open);
-      overlay.setAttribute('aria-hidden', String(!open));
-      document.body.classList.toggle('modal-open', !!document.querySelector('.modal-backdrop.open'));
-    }
+    // COR-003: 공통 실제 구현은 js/ui/dialogs.js, 8단계까지 기존 호출 연결.
+    function setModalOpen(...args) { return WbsRuntime.dialogs.setModalOpen(...args); }
 
     /* ===== 관리자 인증 ===== */
-    const PROTECTED_PAGES = new Set(['p-projects', 'p-upload', 'p-members', 'p-mail', 'p-weekly-form', 'p-minutes-form']);   // 관리자 전용 서비스 메뉴 전체(DF-024) + 게시판 작성·수정 페이지(2026-12-29 목록/상세/등록·수정 페이지 분리). 목록·상세는 기존처럼 공개 조회
+    const PROTECTED_PAGES = WbsRuntime.protectedPages;
     // 새로고침해도 현재 화면을 유지하도록 로그인 상태를 이 탭에만 보관(탭을 닫으면 해제)
     const AUTH_SESSION_KEY = 'wbs_admin_authed';
     _authed = WbsState.restoreAuth();
-    let _pendingPage = '';
 
-    function _openAuthModal(desc) {
-      // 상단 관리자 로그인 버튼으로 직접 연 경우(desc 없음)는 모달 제목이 이미 안내 역할을 하므로 중복되는 안내 박스를 숨김
-      const noticeBox = document.getElementById('authNoticeBox');
-      if (noticeBox) noticeBox.hidden = !desc;
-      document.getElementById('authCardDesc').textContent = desc || '관리자 확인 후 이용할 수 있습니다.';
-      setModalOpen(document.getElementById('authOverlay'), true);
-      const inp = document.getElementById('authPwInput');
-      inp.type = 'password'; inp.value = ''; inp.removeAttribute('aria-invalid');
-      const error = document.getElementById('authError');
-      error.textContent = ''; error.classList.remove('show');
-      setTimeout(() => inp.focus(), 80);
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function _openAuthModal(...args) { return WbsRuntime.auth._openAuthModal(...args); }
 
     // 비활성 프로젝트는 일반 사용자에게도 조회 화면 전체를 인증 뒤로 가림(2단계 P행 '기존 WBS·구성원 조회')
-    function requireAuth(pageId) {
-      const projectLocked = _currentProject && _currentProject.is_active === false;
-      if ((!PROTECTED_PAGES.has(pageId) && !projectLocked) || _authed) { navigateTo(pageId); return; }
-      _pendingPage = pageId;
-      _authCallback = null;
-      const menuName = {
-        'p-projects': '프로젝트 관리', 'p-upload': 'WBS 업데이트', 'p-members': '구성원 관리', 'p-mail': '일정 관련 메일보내기',
-        'p-weekly-form': '주간보고서 작성/수정', 'p-minutes-form': '회의록 작성/수정'
-      }[pageId];
-      _openAuthModal(menuName ? `${menuName} 메뉴는 관리자 확인 후 이용할 수 있습니다.` : '비활성 프로젝트의 자료는 관리자 확인 후 볼 수 있습니다.');   // DF-005
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function requireAuth(...args) { return WbsRuntime.auth.requireAuth(...args); }
 
     // 비활성 프로젝트에서는 WBS 저장·삭제, 구성원 변경, 메일 발송을 관리자도 할 수 없음(2단계 P행)
-    function blockIfInactive(msg) {
-      if (_currentProject && _currentProject.is_active === false) {
-        showToast(msg || '비활성 프로젝트는 읽기 전용이라 이 작업을 할 수 없습니다.', 'err');
-        return true;
-      }
-      return false;
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function blockIfInactive(...args) { return WbsRuntime.auth.blockIfInactive(...args); }
 
-    function requireAuthThen(callback, desc) {
-      if (_authed) { callback(); return; }
-      _pendingPage = '';
-      _authCallback = callback;
-      _openAuthModal(desc || '이 기능은 관리자 확인 후 이용할 수 있습니다.');
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function requireAuthThen(...args) { return WbsRuntime.auth.requireAuthThen(...args); }
 
     // 우측 상단 관리자 로그인 — 로그인한 관리자에게만 .admin-only 메뉴·버튼이 보인다(FN-신규)
-    function onClickAdminLogin() {
-      _pendingPage = '';
-      _authCallback = null;
-      _openAuthModal();
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function onClickAdminLogin(...args) { return WbsRuntime.auth.onClickAdminLogin(...args); }
 
-    function onClickAdminLogout() {
-      _authed = false;
-      WbsState.forgetAuth();
-      updateAdminVisibility();
-      showToast('로그아웃되었습니다.', '');
-      const shown = document.querySelector('.page.on')?.id;
-      if (PROTECTED_PAGES.has(shown)) navigateTo('p-dash');
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function onClickAdminLogout(...args) { return WbsRuntime.auth.onClickAdminLogout(...args); }
 
-    function updateAdminVisibility() {
-      document.body.classList.toggle('is-admin-authed', _authed);
-      const loginBtn = document.getElementById('adminLoginBtn');
-      const logoutBtn = document.getElementById('adminLogoutBtn');
-      const chip = document.getElementById('adminStatusChip');
-      if (loginBtn) loginBtn.hidden = _authed;
-      if (logoutBtn) logoutBtn.hidden = !_authed;
-      if (chip) chip.hidden = !_authed;
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function updateAdminVisibility(...args) { return WbsRuntime.auth.updateAdminVisibility(...args); }
 
     // 관리자 비밀번호는 SHA-256 해시값으로만 비교해 소스에 평문을 두지 않음(DF-008).
     // 화면 보호용 확인일 뿐 실제 보안 인증은 아님(4자리 숫자는 대입으로 알아낼 수 있음).
@@ -629,58 +514,14 @@
       return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    async function submitAuth() {
-      const val = document.getElementById('authPwInput').value;
-      let matched = false;
-      try { matched = (await sha256Hex(val)) === ADMIN_PW_SHA256; } catch (e) { console.error('비밀번호 확인 실패(보안 연결 필요):', e); }
-      if (matched) {
-        _authed = true;
-        WbsState.rememberAuth();
-        updateAdminVisibility();
-        runFileJanitor(); // 관리자 접속 시 고아 첨부파일 정리(백엔드 서버 없이 브라우저가 대신 처리, 운영 결정)
-        const targetPage = _pendingPage;
-        const callback = _authCallback;
-        _pendingPage = '';
-        closeAuthModal();
-        if (callback) callback();
-        else if (targetPage) navigateTo(targetPage);
-      } else {
-        const error = document.getElementById('authError');
-        error.textContent = '비밀번호가 올바르지 않습니다. 다시 입력해 주세요.';
-        error.classList.add('show');
-        const inp = document.getElementById('authPwInput');
-        inp.setAttribute('aria-invalid', 'true');
-        inp.value = ''; inp.focus();
-      }
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function submitAuth(...args) { return WbsRuntime.auth.submitAuth(...args); }
 
-    function closeAuthModal() {
-      setModalOpen(document.getElementById('authOverlay'), false);
-      _authCallback = null;   // 취소한 작업이 다음 로그인 때 실행되지 않게
-      // 비밀번호를 취소하면 주소를 실제로 보이는 화면에 맞춤
-      if (_pendingPage) {
-        _pendingPage = '';
-        const shown = document.querySelector('.page.on')?.id;
-        if (PAGE_ROUTES[shown]) location.replace('#' + PAGE_ROUTES[shown]);
-      }
-    }
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function closeAuthModal(...args) { return WbsRuntime.auth.closeAuthModal(...args); }
 
-    function toggleAuthPassword() {
-      const input = document.getElementById('authPwInput');
-      const button = document.querySelector('.auth-password-toggle');
-      const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      button.setAttribute('aria-pressed', String(show));
-      button.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 표시');
-      input.focus();
-    }
-
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && document.getElementById('authOverlay').classList.contains('open')) {
-        closeAuthModal();
-        event.stopImmediatePropagation();   // 뒤에 열린 프로젝트 관리 창까지 닫히지 않게
-      }
-    });
+    // COR-003: 공통 실제 구현은 js/core/auth.js, 8단계까지 기존 호출 연결.
+    function toggleAuthPassword(...args) { return WbsRuntime.auth.toggleAuthPassword(...args); }
 
     // 데이터가 없을 때의 자동 이동: 관리자 인증 상태에서만 WBS 업데이트, 아니면 대시보드(DF-003)
     function goToStart() {
@@ -689,153 +530,46 @@
     }
 
     /* 화면별 주소(#...) — 새로고침·뒤로가기·주소 직접 입력 때 해당 화면을 연다 */
-    const PAGE_ROUTES = {
-      'p-dash': 'dashboard', 'p-this': 'this-week', 'p-next': 'next-week', 'p-delay': 'delay',
-      'p-all': 'schedule', 'p-req': 'requirements', 'p-req-table': 'requirements-table',
-      'p-weekly': 'weekly', 'p-weekly-view': 'weekly-view', 'p-weekly-form': 'weekly-form',
-      'p-minutes': 'minutes', 'p-minutes-view': 'minutes-view', 'p-minutes-form': 'minutes-form',
-      'p-projects': 'projects', 'p-upload': 'upload', 'p-history': 'history', 'p-members': 'members', 'p-mail': 'mail'
-    };
+    const PAGE_ROUTES = WbsRuntime.routes;
     // 게시판(주간보고서·회의록)의 상세·작성/수정 페이지는 사이드바에 별도 메뉴가 없으므로, 목록 메뉴를 활성 표시로 대신한다(2026-12-29)
-    const NAV_ALIAS = {
-      'p-req': 'p-req-table',
-      'p-weekly-view': 'p-weekly', 'p-weekly-form': 'p-weekly',
-      'p-minutes-view': 'p-minutes', 'p-minutes-form': 'p-minutes'
-    };
-    let _startRoutePending = true;
+    const NAV_ALIAS = WbsRuntime.aliases;
 
-    function pageFromHash() {
-      const route = location.hash.slice(1);
-      return Object.keys(PAGE_ROUTES).find(pageId => PAGE_ROUTES[pageId] === route) || null;
-    }
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function pageFromHash(...args) { return WbsRuntime.router.pageFromHash(...args); }
 
     // 프로젝트·분석 결과를 다 불러온 뒤 첫 화면을 주소대로 연다. 주소에 화면이 있으면 true
-    function openStartRoute() {
-      if (!_startRoutePending) return false;
-      _startRoutePending = false;
-      const pageId = pageFromHash();
-      if (!pageId) return false;
-      requireAuth(pageId);
-      return true;
-    }
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function openStartRoute(...args) { return WbsRuntime.router.openStartRoute(...args); }
 
-    function setRouteHash(pageId) {
-      const hash = '#' + PAGE_ROUTES[pageId];
-      if (!PAGE_ROUTES[pageId] || location.hash === hash) return;
-      if (location.hash) location.hash = hash;
-      else location.replace(hash);   // 첫 진입은 뒤로가기 기록을 늘리지 않음
-    }
-
-    window.addEventListener('hashchange', () => {
-      const pageId = pageFromHash();
-      if (!_startRoutePending && pageId && pageId !== document.querySelector('.page.on')?.id) requireAuth(pageId);
-    });
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function setRouteHash(...args) { return WbsRuntime.router.setRouteHash(...args); }
 
     /* ===== 공용 공유 주소(?project=&item=#메뉴) — 요구사항 명세서·주간보고서·회의록 공통(03 설계서 6장) =====
        새 주소는 project(프로젝트 내부ID)·item(항목 내부ID)만 쓰고 기존 ?id=(분석 ID)와는 분리한다. */
-    function updateShareLinkParams(projectId, itemId) {
-      try {
-        const url = new URL(window.location.href);
-        if (projectId) url.searchParams.set('project', projectId); else url.searchParams.delete('project');
-        if (itemId) url.searchParams.set('item', itemId); else url.searchParams.delete('item');
-        history.replaceState(null, '', url.toString());
-      } catch (e) {}
-    }
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function updateShareLinkParams(...args) { return WbsRuntime.router.updateShareLinkParams(...args); }
     // 항목이 있는 메뉴(요구사항 명세서·주간보고서·회의록)가 프로젝트 전환 후 공통으로 호출 — 링크의 item을 내부ID로 찾아 열고, 없으면 대체하지 않고 안내만 한다(03 설계서 6장, DF-035)
     // findFn은 동기(요구사항: 메모리 탐색)·비동기(게시판: 서버 조회) 모두 받는다. 안내 문구는 02 설계서 L절 그대로(기능별로 다르게 쓰지 않음)
-    async function applyLinkItemParam(pageId, findFn, selectFn) {
-      if (document.querySelector('.page.on')?.id !== pageId) return;
-      const raw = new URLSearchParams(window.location.search).get('item');
-      const itemId = /^\d+$/.test(raw || '') ? Number(raw) : null;
-      if (itemId == null) return;
-      const found = await findFn(itemId);
-      if (found) selectFn(found.id ?? itemId);
-      else showToast('해당 자료를 찾을 수 없습니다.', 'err');
-    }
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function applyLinkItemParam(...args) { return WbsRuntime.router.applyLinkItemParam(...args); }
 
     /* 타이틀 옆 인쇄·PDF 저장 원형 버튼 — 화면마다 HTML로 만들지 않고 한 곳에서 주입(가이드 4.3, ? 매뉴얼은 사용자 결정으로 제외, UI-08) */
-    function initPageTools() {
-      const ICON_PRINT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></svg>';
-      const ICON_PDF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M12 12v6" /><path d="m9 15 3 3 3-3" /></svg>';
-      document.querySelectorAll('.page .page-header').forEach(header => {
-        const title = header.querySelector('.page-title');
-        if (!title || header.querySelector('.page-title-group')) return;
-        const group = document.createElement('div');
-        group.className = 'page-title-group';
-        title.replaceWith(group);
-        group.appendChild(title);
-        const tools = document.createElement('div');
-        tools.className = 'page-tools';
-        tools.innerHTML = `<button type="button" class="btn-page-tool" onclick="printPage(false)" title="인쇄" aria-label="현재 화면 인쇄">${ICON_PRINT}</button>`
-          + `<button type="button" class="btn-page-tool" onclick="printPage(true)" title="PDF 저장" aria-label="현재 화면 PDF 저장">${ICON_PDF}</button>`;
-        group.appendChild(tools);
-      });
-    }
+    // COR-003: 공통 실제 구현은 js/ui/print.js, 8단계까지 기존 호출 연결.
+    function initPageTools(...args) { return WbsRuntime.print.initPageTools(...args); }
     // 인쇄·PDF는 헤더·메뉴·푸터를 뺀 현재 화면(main)만 A4 가로로 출력 — PDF는 브라우저 인쇄 창의 'PDF로 저장'을 사용
-    function printPage(asPdf) {
-      if (asPdf) showToast('인쇄 창의 대상에서 "PDF로 저장"을 선택해 주세요.', 'info');
-      setTimeout(() => window.print(), asPdf ? 300 : 0);
-    }
+    // COR-003: 공통 실제 구현은 js/ui/print.js, 8단계까지 기존 호출 연결.
+    function printPage(...args) { return WbsRuntime.print.printPage(...args); }
 
     // 바로가기·주소 직접 입력으로 들어온 메뉴가 접힌 그룹 안에 있으면 그 그룹을 펼침
-    function expandNavSectionFor(nav) {
-      const section = nav && nav.closest('.nav-section');
-      if (!section || section.classList.contains('open')) return;
-      section.classList.add('open');
-      const toggle = section.querySelector(':scope > .nav-section-toggle');
-      if (toggle) toggle.setAttribute('aria-expanded', 'true');
-    }
+    // COR-003: 공통 실제 구현은 js/ui/shell.js, 8단계까지 기존 호출 연결.
+    function expandNavSectionFor(...args) { return WbsRuntime.shell.expandNavSectionFor(...args); }
 
-    function navigateTo(pageId) {
-      document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-      document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
-      const navPageId = NAV_ALIAS[pageId] || pageId;  // 사이드바 메뉴가 없는 하위 페이지(표/카드 보기, 게시판 상세·작성)는 상위 메뉴를 그대로 활성 표시
-      const nav = document.querySelector(`.nav-item[data-page="${navPageId}"]`);
-      if (nav) { nav.classList.add('active'); expandNavSectionFor(nav); }
-      const page = document.getElementById(pageId);
-      if (page) page.classList.add('on');
-      window.scrollTo(0, 0);
-      setRouteHash(pageId);
-      if (pageId === 'p-history') renderHistoryPage();
-      if (pageId === 'p-projects') renderProjectsPage();
-      if (pageId === 'p-members') { resetMemberFilter(); renderMembersPage(); }
-      if (pageId === 'p-mail') renderMailPage();
-      if (pageId === 'p-req') renderReqPage();
-      if (pageId === 'p-req-table') renderReqTablePage();
-      if (pageId === 'p-weekly') renderPostPage('weekly');
-      if (pageId === 'p-weekly-view') renderPostViewPage('weekly');
-      if (pageId === 'p-weekly-form') renderPostFormPage('weekly');
-      if (pageId === 'p-minutes') renderPostPage('minutes');
-      if (pageId === 'p-minutes-view') renderPostViewPage('minutes');
-      if (pageId === 'p-minutes-form') renderPostFormPage('minutes');
-    }
+    // COR-003: 공통 실제 구현은 js/core/router.js, 8단계까지 기존 호출 연결.
+    function navigateTo(...args) { return WbsRuntime.router.navigateTo(...args); }
 
     function activateNavItem(item) {
       requireAuth(item.dataset.page);
     }
-
-    document.querySelectorAll('.nav-item').forEach(item => {
-      item.setAttribute('role', item.dataset.action ? 'button' : 'link');
-      item.setAttribute('tabindex', '0');
-      item.addEventListener('click', () => activateNavItem(item));
-      item.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activateNavItem(item); }
-      });
-    });
-
-    // 사이드바 메뉴 그룹(일정·공정율 분석/관리자 전용 서비스) 펼침·접힘 토글
-    document.querySelectorAll('.nav-section-toggle').forEach(toggle => {
-      toggle.addEventListener('click', () => {
-        const section = toggle.closest('.nav-section');
-        const open = section.classList.toggle('open');
-        toggle.setAttribute('aria-expanded', String(open));
-      });
-    });
-
-    // 대시보드 KPI 카드·더보기 링크 → 해당 화면 이동
-    document.querySelectorAll('[data-nav]').forEach(el => {
-      el.addEventListener('click', e => { e.preventDefault(); requireAuth(el.dataset.nav); });
-    });
 
     function populateFileSelect(activeId) {
       const request = WbsState.beginRequest('file-select');
@@ -2736,33 +2470,8 @@
 
     /* ===================== 토스트 ===================== */
     // 가이드 5.9: 우측 상단 토스트. 성공·정보는 3초 후 자동으로 닫히고 오류는 사용자가 닫을 때까지 유지합니다.
-    const TOAST_ICONS = {
-      success: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
-      info:    '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
-      danger:  '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/>'
-    };
-    function showToast(msg, type) {
-      const kind = type === 'ok' ? 'success' : (type === 'err' ? 'danger' : 'info');
-      const stack = document.getElementById('toastStack');
-      // 진행 안내(정보)·오류 토스트는 다음 알림으로 교체합니다(오류가 쌓여 버튼을 가리지 않도록, DF-011).
-      // 성공 토스트도 다음 성공 알림으로 교체 — 연속 저장 시 쌓여 [구성원 추가] 등을 가리지 않게. 오류는 성공 알림으로 지우지 않음(IR-07)
-      stack.querySelectorAll(kind === 'success' ? '.toast.info, .toast.success' : '.toast.info, .toast.danger').forEach(t => t.remove());
-      const toast = document.createElement('div');
-      toast.className = 'toast ' + kind;
-      toast.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
-      toast.innerHTML = `<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true">${TOAST_ICONS[kind]}</svg>
-        <span class="toast-message"></span>
-        <button type="button" class="toast-close" aria-label="알림 닫기">&times;</button>`;
-      toast.querySelector('.toast-message').textContent = msg;
-      const close = () => {
-        if (!toast.isConnected) return;
-        toast.classList.add('leaving');
-        setTimeout(() => toast.remove(), 250);
-      };
-      toast.querySelector('.toast-close').addEventListener('click', close);
-      stack.appendChild(toast);
-      if (kind !== 'danger') setTimeout(close, 3000);
-    }
+    // COR-003: 공통 실제 구현은 js/ui/toast.js, 8단계까지 기존 호출 연결.
+    function showToast(...args) { return WbsRuntime.toast.showToast(...args); }
 
     /* ===================== 저장 관련 상태 ===================== */
     CURRENT_FILE_BUFFER = null;
@@ -3425,9 +3134,7 @@
       const r = all.find(x => x.id === id);
       const label = r ? `"${r.fileName}" (기준일 ${fmtDot(r.wbsDate)})` : `ID ${id}번 결과`;
       if (!(await confirmDialog(`${label}의 저장 결과를 삭제하면 복구할 수 없습니다. 삭제하시겠습니까?`, { title: '업로드 파일 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      _pendingPage = '';
-      _authCallback = () => doDeleteAnalysis(id, r ? r.fileName : '');
-      _openAuthModal('업로드 파일을 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
+      WbsRuntime.auth.reconfirm(() => doDeleteAnalysis(id, r ? r.fileName : ''), '업로드 파일을 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
     }
 
     function doDeleteAnalysis(id, fileName) {
@@ -3786,9 +3493,7 @@
     async function deleteProjConfirm(p) {
       if (!(await confirmDialog(`"${p.name}" 프로젝트를 삭제하면 저장된 WBS 분석 결과, 구성원, 요구사항 명세서, 주간보고서·회의록(첨부파일 포함) 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
       // 로그인 상태여도 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
-      _pendingPage = '';
-      _authCallback = () => doDeleteProject(p.id);
-      _openAuthModal('프로젝트를 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
+      WbsRuntime.auth.reconfirm(() => doDeleteProject(p.id), '프로젝트를 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
     }
 
     function doDeleteProject(id) {
@@ -3846,6 +3551,26 @@
     document.getElementById('btnSaveFinal').addEventListener('click', saveCurrentAnalysis);
 
     /* ===================== 초기 실행 ===================== */
+    // COR-003 4단계: 아직 이전하지 않은 화면의 렌더 포트만 공통 레지스트리에 등록합니다.
+    function renderLegacyPage(pageId) {
+      if (pageId === 'p-history') return renderHistoryPage();
+      if (pageId === 'p-projects') return renderProjectsPage();
+      if (pageId === 'p-members') { resetMemberFilter(); return renderMembersPage(); }
+      if (pageId === 'p-mail') return renderMailPage();
+      if (pageId === 'p-req') return renderReqPage();
+      if (pageId === 'p-req-table') return renderReqTablePage();
+      if (pageId === 'p-weekly') return renderPostPage('weekly');
+      if (pageId === 'p-weekly-view') return renderPostViewPage('weekly');
+      if (pageId === 'p-weekly-form') return renderPostFormPage('weekly');
+      if (pageId === 'p-minutes') return renderPostPage('minutes');
+      if (pageId === 'p-minutes-view') return renderPostViewPage('minutes');
+      if (pageId === 'p-minutes-form') return renderPostFormPage('minutes');
+    }
+    WbsRuntime.configure({ renderPage: renderLegacyPage,
+      verifyPassword: async value => (await sha256Hex(value)) === ADMIN_PW_SHA256,
+      afterLogin: runFileJanitor, closeReqReplaceModal, closeReqUploadErrorModal });
+    WbsRuntime.init();
+
     initFilters();
     updateProjectUI();
     renderAll();

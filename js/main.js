@@ -7,6 +7,7 @@ import * as report from './domain/report.js';
 import * as validation from './domain/validation.js';
 import { createAppState } from './core/app-state.js';
 import { bindLegacyState } from './core/legacy-state.js';
+import { createRuntime } from './core/runtime.js';
 import { createSupabaseService } from './services/supabase-client.js';
 import { createIndexedDbService } from './services/indexed-db.js';
 import { createAnalysesService } from './services/analyses.js';
@@ -39,6 +40,10 @@ const services = {
 window.WbsState = state;
 window.WbsServices = Object.freeze(services);
 bindLegacyState(window, state, supabase);
+window.WbsRuntime = createRuntime({ document, window, state, services });
+// 기존 실행기의 최초 경로 관찰만 보존합니다. 실제 소유자는 router입니다.
+Object.defineProperty(window, '_startRoutePending', { configurable: true,
+  get: () => window.WbsRuntime.router.isStartPending() });
 const legacyScript = document.createElement('script');
 legacyScript.src = new URL('./app.js', import.meta.url).href;
 document.body.appendChild(legacyScript);
