@@ -1,10 +1,10 @@
 // COR-003 6단계: 구성원 화면의 상태·업무 이벤트·렌더 구현. 서비스·공통 작업 포트를 주입합니다.
-import { createManagementLifetime } from './lifecycle.js';
-import { createManagementDom, bindManagementEvents } from './dom.js';
+import { createFeatureLifetime } from '../../core/feature-lifetime.js';
+import { createFeatureDom, bindFeatureEvents } from '../../ui/feature-dom.js';
 export function createMembersScreen({ browserDocument, window, state, services, domain, ui, actions }) {
   const roots = ["p-members"] .map(id => browserDocument.getElementById(id));
-  const document = createManagementDom({ document: browserDocument, roots, sharedIds: ["navCountMembers"] });
-  const lifetime = createManagementLifetime({ state, scope: 'management-members', timers: window });
+  const document = createFeatureDom({ document: browserDocument, roots, sharedIds: ["navCountMembers"] });
+  const lifetime = createFeatureLifetime({ state, scope: 'management-members', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
   const location = window.location;
   let _memberImportCandidates = [];
@@ -295,6 +295,6 @@ function renderMemberTable() {
 }
 
   const handlers = { projectIsActive, isValidMobile, formatMobile, toggleMemberForm, setMemberImportVisible, renderMemberImportOptions, applyMemberImport, closeMemberForm, saveMember, editMember, deleteMember, memberProjectName, resetMemberFilter, onMemberSearchClick, onMemberResetClick, renderMembersPage, renderMemberTable, mdbPut };
-  function bind({ signal }) { bindManagementEvents({ roots: [roots[0]], handlers, signal }); }
+  function bind({ signal }) { bindFeatureEvents({ roots: [roots[0]], handlers, signal }); }
   return { ...handlers, bind, leave };
 }

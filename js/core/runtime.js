@@ -16,13 +16,7 @@ export function createRuntime({ document, window, state, services, pages = {}, f
   const print = createPrintUi({ document, window, showToast: toast.showToast });
   const shell = createShellUi({ document });
   let ports, events;
-  const controllers = Object.fromEntries(Object.keys(PAGE_ROUTES).map(pageId => [pageId, () => ({
-    // 레거시 화면은 DOM·편집기를 그대로 유지합니다. 기능별 정리는 5~7단계에서 구현합니다.
-    mount: context => ports.renderPage(pageId, context),
-    update: context => ports.renderPage(pageId, context),
-    unmount() {}
-  })]));
-  const registry = createPageRegistry(controllers, pages);
+  const registry = createPageRegistry({}, pages);
   const loader = createViewLoader({ document, registry, host: document.querySelector('main'),
     fetchText: url => window.fetch(url).then(response => { if (!response.ok) throw new Error('화면 로드 실패'); return response.text(); }) });
   const fragmentLoader = createViewLoader({ document, registry: fragments, host: document.body,
@@ -90,7 +84,7 @@ export function createRuntime({ document, window, state, services, pages = {}, f
       else if (document.getElementById('copyOverlay').classList.contains('open')) { e.stopPropagation(); dialogs.closeCopyDialog(); }
       else if (document.getElementById('reqReplaceOverlay').classList.contains('open')) { e.stopPropagation(); ports.closeReqReplaceModal(); }
       else if (document.getElementById('reqUploadErrorOverlay').classList.contains('open')) { e.stopPropagation(); ports.closeReqUploadErrorModal(); }
-      // 레거시 프로젝트 창의 document 이벤트보다 먼저 인증창만 닫습니다.
+      // 인증창의 Esc를 아래 문서 이벤트로 전달하지 않습니다.
       else if (document.getElementById('authOverlay').classList.contains('open')) { e.stopPropagation(); auth.closeAuthModal(); }
     }, { ...opts, capture: true });
   }

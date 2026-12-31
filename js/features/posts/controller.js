@@ -60,13 +60,10 @@ export function createPostsFeature({ document: browserDocument, window, state, s
     controllers[pageId] = createScreenController({ bind, leave: () => leave(type, kind),
       render: () => (kind === 'list' ? api.renderPostPage : kind === 'detail' ? api.renderPostViewPage : api.renderPostFormPage)(type) });
   }
-  function bindLegacy(target) {
-    for (const name of Object.keys(model)) Object.defineProperty(target, name, { configurable: true, get: () => model[name] });
-  }
   function dispose() {
     Object.values(controllers).forEach(c => c.unmount());
     for (const type of ['weekly', 'minutes']) { leave(type, 'form'); attachmentSessions[type].retryCleanup(); }
   }
   function createController(pageId) { return controllers[pageId]; }
-  return { api, model, dispose, bindLegacy, createController };
+  return { api, model, dispose, createController };
 }

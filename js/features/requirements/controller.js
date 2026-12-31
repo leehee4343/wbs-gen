@@ -49,11 +49,7 @@ export function createRequirementsFeature({ document: browserDocument, window, s
       if (currentPage) api.onReqFileSelected(event);
     }, { signal: dialogs.signal });
   }
-  function bindLegacy(target) {
-    for (const name of Object.keys(model)) Object.defineProperty(target, name, { configurable: true,
-      get: () => model[name], set: name.startsWith('_') ? value => { model[name] = value; } : undefined });
-  }
   function dispose() { dialogs?.abort(); dialogs = null; Object.values(controllers).forEach(c => c.unmount()); leave(); }
   function createController(pageId) { return controllers[pageId]; }
-  return { api, model, init, dispose, bindLegacy, createController };
+  return { api, model, init, dispose, createController };
 }

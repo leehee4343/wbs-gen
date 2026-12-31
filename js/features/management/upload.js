@@ -1,10 +1,10 @@
 // COR-003 6단계: WBS 업데이트 화면의 상태·업무 이벤트·렌더 구현. 서비스·공통 작업 포트를 주입합니다.
-import { createManagementLifetime, waitForManagementTask } from './lifecycle.js';
-import { createManagementDom, bindManagementEvents, toggleManagementPanel } from './dom.js';
+import { createFeatureLifetime, waitForFeatureTask } from '../../core/feature-lifetime.js';
+import { createFeatureDom, bindFeatureEvents, toggleFeaturePanel } from '../../ui/feature-dom.js';
 export function createUploadScreen({ browserDocument, window, state, services, domain, ui, actions }) {
   const roots = ["p-upload"] .map(id => browserDocument.getElementById(id));
-  const document = createManagementDom({ document: browserDocument, roots, sharedIds: ["fileSelect"] });
-  const lifetime = createManagementLifetime({ state, scope: 'management-upload', timers: window });
+  const document = createFeatureDom({ document: browserDocument, roots, sharedIds: ["fileSelect"] });
+  const lifetime = createFeatureLifetime({ state, scope: 'management-upload', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
   const location = window.location;
   const _uploadSession = [];   // 아직 DB에 없는 건만 화면에 남김(저장되면 DB 행으로 대체)
@@ -34,7 +34,7 @@ export function createUploadScreen({ browserDocument, window, state, services, d
   const taskStatus = (...args) => actions.taskStatus(...args);
   const updateHistoryCount = (...args) => actions.updateHistoryCount(...args);
   const updateUrlParam = (...args) => actions.updateUrlParam(...args);
-  function toggleSettingsPanel(panelId) { toggleManagementPanel(document.getElementById(panelId)); }
+  function toggleSettingsPanel(panelId) { toggleFeaturePanel(document.getElementById(panelId)); }
   const readers = new Set();
   function leave() { lifetime.leave(); uploadHistoryRenderVersion++; readers.forEach(reader => { if (reader.readyState === 1) reader.abort(); }); readers.clear(); }
 
@@ -225,7 +225,7 @@ function initSupabaseEvents(signal) {
         // 확인하는 동안 진행 상태를 보이고, 응답이 없으면 10초에 끊음(IR-16)
         btnSave.disabled = true; btnSave.textContent = '연결 확인 중…';
         showToast('Supabase 연결을 확인하는 중...', 'info');
-        waitForManagementTask(Promise.resolve().then(() => WbsServices.supabase.testConnection(testClient)), { signal, timers: window })
+        waitForFeatureTask(Promise.resolve().then(() => WbsServices.supabase.testConnection(testClient)), { signal, timers: window })
           .finally(() => { btnSave.disabled = false; btnSave.textContent = '저장'; })
           .then(({ error }) => {
           if (!lifetime.isCurrent(token)) return;
@@ -304,7 +304,7 @@ function doDeleteAnalysis(id, fileName) {
 }
 
   const handlers = { addUploadHistory, fmtDateTime, uploadHistoryRow, renderUploadHistory, handleFile, showSaveBar, saveCurrentAnalysis, updateSupabaseStatus, initSupabaseEvents, deleteAnalysis, doDeleteAnalysis, toggleSettingsPanel };
-  function bind({ signal }) { bindManagementEvents({ roots: [roots[0]], handlers, signal });
+  function bind({ signal }) { bindFeatureEvents({ roots: [roots[0]], handlers, signal });
     initSupabaseEvents(signal);
     const zone = document.getElementById('uploadZone'), input = document.getElementById('fileInput');
     zone.addEventListener('click', () => input.click(), { signal });

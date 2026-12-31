@@ -7,13 +7,13 @@
 - 진입점: `index.html` → `js/main.js` (빌드 없는 Vanilla JS, ES modules)
 - 업무 로직: `js/domain/`의 날짜·일정·WBS 파싱·요구사항·보고·검증 모듈
 - 연동 서비스: `js/services/`의 Supabase·IndexedDB·분석·프로젝트·구성원·요구사항·게시판·첨부·메일 모듈
-- 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
-- 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증과 의존성 조립 관리
+- 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기능 모듈은 주입한 상태 소유자에 직접 접근
+- 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증 관리. `application.js`가 상태·서비스·기능을 조립하고 `startup.js`, `project-context.js`, `analysis-workflow.js`가 초기 복원·프로젝트 전환·분석 작업을 소유
 - 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
 - 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 요구사항 2개 화면은 `views/requirements/`와 `js/features/requirements/`, 주간보고서·회의록 6개 화면은 `views/posts/`와 `js/features/posts/`로 분리했습니다. 총 18개 화면과 5개 팝업을 검증한 뒤 앱을 실행합니다.
 - 스타일: `css/style.css`가 `css/common/` 5개와 `css/features/` 2개를 기존 선언 순서로 불러옵니다.
-- 공통 표시 함수: `js/ui/format.js`. 이전 중에는 `app.js`의 임시 어댑터가 기존 호출을 연결합니다.
-- 설정: `config/supabase.config.js`, `config/emailjs.config.js`
+- 공통 표시 함수: `js/ui/format.js`. 각 기능 모듈에서 직접 사용합니다.
+- 설정: `config/supabase.config.js`, `config/emailjs.config.js`, `config/mail-defaults.js` (기존 메일 기본값)
 - 데이터베이스: Supabase 스키마 `wbs_gen` (테이블 `wbs_gen_projects`, `wbs_gen_members`, `wbs_gen_analyses`). 새 환경은 `sql/supabase_setup_wbs_gen.sql`로 생성
 
 ## 메뉴
@@ -56,7 +56,7 @@
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs tests/integration.test.mjs
 ```
 
 배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
@@ -73,4 +73,4 @@ node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs te
 - EmailJS 공개 식별자는 클라이언트에 노출됩니다. EmailJS 쪽에서 도메인 제한, 발송 한도 및 스팸 방지 옵션을 설정하세요.
 - 관리자 메뉴 비밀번호는 현재 클라이언트 코드 기반의 간단한 화면 보호입니다. 실제 권한 관리는 서버 인증이 필요합니다.
 
-요구사항·게시판의 DOM 조회와 이벤트 위임은 `js/ui/feature-dom.js`, 요청·화면 수명은 `js/core/feature-lifetime.js`를 사용합니다. 첨부파일은 게시판별 임시 소유권을 추적하고, 화면 이탈 후 늦게 끝난 업로드를 정리합니다. 기존 `app.js` 호출 연결은 통합 정리 단계에서 제거합니다.
+요구사항·게시판의 DOM 조회와 이벤트 위임은 `js/ui/feature-dom.js`, 요청·화면 수명은 `js/core/feature-lifetime.js`를 사용합니다. 첨부파일은 게시판별 임시 소유권을 추적하고, 화면 이탈 후 늦게 끝난 업로드를 정리합니다. 초기화는 한 번만 수행하며 종료 시 화면·공통 이벤트와 진행 요청을 정리합니다. `app.js`와 전역 함수/상태 연결 및 재내보내기 호환 파일은 제거했습니다.

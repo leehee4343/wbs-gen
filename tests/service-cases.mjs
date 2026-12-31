@@ -1,6 +1,5 @@
 // COR-003: 가상 포트만 사용하는 상태·서비스 계약 사례. 운영 연결과 실제 메일을 사용하지 않습니다.
 import { createAppState } from '../js/core/app-state.js';
-import { bindLegacyState } from '../js/core/legacy-state.js';
 import { createSupabaseService } from '../js/services/supabase-client.js';
 import { createIndexedDbService } from '../js/services/indexed-db.js';
 import { createAnalysesService } from '../js/services/analyses.js';
@@ -51,7 +50,7 @@ add('U12', '서로 다른 요청 범위는 독립', () => { const s = state(), a
 add('U12', '분석 저장 응답은 기준일 변경 후 폐기', () => { const s = state(), a = s.beginRequest('저장', { analysis: true }), b = s.beginRequest('목록'); s.setValue('baseline', '다음날'); return [s.isCurrent(a), s.isCurrent(b)]; }, [false, true]);
 add('U12', '인증이 바뀌면 인증 문맥 요청만 폐기', () => { const s = state(), a = s.beginRequest('저장', { auth: true }), b = s.beginRequest('목록'); s.setValue('authed', true); return [s.isCurrent(a), s.isCurrent(b)]; }, [false, true]);
 add('U12', '상태 스냅샷은 얕게 고정되고 저장 키 유지', () => { const s = state(); s.rememberProject(101); s.rememberAuth(); return [Object.isFrozen(s.getSnapshot()), s.getSavedProject(), s.restoreAuth()]; }, [true, '101', true]);
-add('U12', '기존 전역 이름은 공통 상태 소유자에 양방향 연결', () => { const s = state(), t = {}; let client = null; bindLegacyState(t, s, { getCachedClient: () => client, setCachedClient: c => { client = c; } }); t.WBS_DATA = [1]; s.setProject(A); t._supabaseClient = '가상'; return [s.getSnapshot().tasks.length, t._currentProject.id, client]; }, [1, 101, '가상']);
+add('U12', '공통 상태와 클라이언트는 명시한 소유자를 통해 변경', () => { const s = state(); const cloud = createSupabaseService({ storage: storage(), getDeployment: () => null, getSdk: () => null }); s.setValue('tasks', [1]); s.setProject(A); cloud.setCachedClient('가상'); return [s.getSnapshot().tasks.length, s.getSnapshot().project.id, cloud.getCachedClient()]; }, [1, 101, '가상']);
 add('U13', '배포 주소와 같은 브라우저 설정은 전용 스키마 유지', () => { const st = storage(); const p = createSupabaseService({ storage: st, getDeployment: () => ({ url: '가상주소', anonKey: '가상키', schema: 'wbs_gen' }), getSdk: () => null }); p.saveBrowserConfig('가상주소', '브라우저키'); return [p.getSupabaseConfig().schema, p.getSupabaseConfig().anonKey]; }, ['wbs_gen', '브라우저키']);
 add('U13', '다른 주소에 배포 스키마를 적용하지 않음', () => { const p = createSupabaseService({ storage: storage(), getDeployment: () => ({ url: 'A', anonKey: '가상', schema: 'wbs_gen' }), getSdk: () => null }); p.saveBrowserConfig('B', '가상'); return p.getSupabaseConfig().schema ?? null; }, null);
 add('U13', '클라이언트는 재사용하고 설정 변경 때 재생성', () => { let n = 0; const p = createSupabaseService({ storage: storage(), getDeployment: () => ({ url: 'A', anonKey: '가상' }), getSdk: () => ({ createClient: () => ++n }) }); const a = p.getSupabaseClient(); const b = p.getSupabaseClient(); p.clearBrowserConfig(); return [a, b, p.getSupabaseClient()]; }, [1, 1, 2]);

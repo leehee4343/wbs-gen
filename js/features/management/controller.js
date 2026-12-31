@@ -1,6 +1,6 @@
 // COR-003 6단계: 관리 화면·공통 팝업을 조립합니다.
 import { createScreenController } from '../../core/screen-controller.js';
-import { bindManagementEvents } from './dom.js';
+import { bindFeatureEvents } from '../../ui/feature-dom.js';
 import { createProjectsScreen } from './projects.js';
 import { createMembersScreen } from './members.js';
 import { createUploadScreen } from './upload.js';
@@ -24,8 +24,8 @@ export function createManagementFeature({ document, window, state, services, dom
     if (dialogs) return;
     dialogs = new AbortController();
     const signal = dialogs.signal;
-    bindManagementEvents({ roots: [document.getElementById('projSwitchOverlay')], handlers: { ...projects, selectProject: actions.selectProject }, signal });
-    bindManagementEvents({ roots: [document.getElementById('mailBaselineOverlay'), document.getElementById('mailPreviewOverlay')], handlers: mail, signal });
+    bindFeatureEvents({ roots: [document.getElementById('projSwitchOverlay')], handlers: { ...projects, selectProject: actions.selectProject }, signal });
+    bindFeatureEvents({ roots: [document.getElementById('mailBaselineOverlay'), document.getElementById('mailPreviewOverlay')], handlers: mail, signal });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       if (document.getElementById('mailPreviewOverlay').classList.contains('open')) mail.closeMailPreviewModal();

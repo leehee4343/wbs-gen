@@ -5,7 +5,7 @@ import * as report from '../js/domain/report.js';
 import { createAppState } from '../js/core/app-state.js';
 import { createFormatUi } from '../js/ui/format.js';
 import { createScheduleModel } from '../js/features/schedule/model.js';
-import { createScreenController } from '../js/features/schedule/lifecycle.js';
+import { createScreenController } from '../js/core/screen-controller.js';
 import { createScheduleShared } from '../js/features/schedule/shared.js';
 import { createNextWeekScreen } from '../js/features/schedule/next-week.js';
 import { createHistoryScreen } from '../js/features/schedule/history.js';

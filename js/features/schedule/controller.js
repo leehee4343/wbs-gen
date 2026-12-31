@@ -2,7 +2,7 @@
 import { createFormatUi } from '../../ui/format.js';
 import { createScheduleShared } from './shared.js';
 import { createScheduleModel } from './model.js';
-import { createScreenController } from './lifecycle.js';
+import { createScreenController } from '../../core/screen-controller.js';
 import { createDashboardScreen } from './dashboard.js';
 import { createThisWeekScreen } from './this-week.js';
 import { createNextWeekScreen } from './next-week.js';
@@ -39,5 +39,6 @@ export function createScheduleFeature({ document, window, state, domain, service
     tree.renderWbsTree();
   }
   function createController(pageId) { return controllers[pageId]; }
-  return { shared, renderAll, createController, tree, history, nextWeek };
+  function dispose() { Object.values(controllers).forEach(controller => controller.unmount()); }
+  return { dispose, shared, renderAll, createController, tree, history, nextWeek };
 }

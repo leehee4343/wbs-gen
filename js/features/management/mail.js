@@ -1,10 +1,10 @@
 // COR-003 6단계: 메일 화면의 상태·업무 이벤트·렌더 구현. 서비스·공통 작업 포트를 주입합니다.
-import { createManagementLifetime } from './lifecycle.js';
-import { createManagementDom, bindManagementEvents, toggleManagementPanel } from './dom.js';
+import { createFeatureLifetime } from '../../core/feature-lifetime.js';
+import { createFeatureDom, bindFeatureEvents, toggleFeaturePanel } from '../../ui/feature-dom.js';
 export function createMailScreen({ browserDocument, window, state, services, domain, ui, actions }) {
   const roots = ["p-mail", "mailBaselineOverlay", "mailPreviewOverlay"] .map(id => browserDocument.getElementById(id));
-  const document = createManagementDom({ document: browserDocument, roots, sharedIds: [] });
-  const lifetime = createManagementLifetime({ state, scope: 'management-mail', timers: window });
+  const document = createFeatureDom({ document: browserDocument, roots, sharedIds: [] });
+  const lifetime = createFeatureLifetime({ state, scope: 'management-mail', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
   const location = window.location;
   const _mailTo = new Set();
@@ -387,7 +387,7 @@ function renderEjsStatus() {
   if (fromAddr) fromAddr.textContent = cfg.replyTo || '회신 이메일 미설정';
 }
 
-function toggleSettingsPanel(panelId) { toggleManagementPanel(document.getElementById(panelId)); }
+function toggleSettingsPanel(panelId) { toggleFeaturePanel(document.getElementById(panelId)); }
 
 function sendMail() {
   const token = lifetime.begin('send');
@@ -468,6 +468,6 @@ function resetMailForm() {
 }
 
   const handlers = { ensureMailEditor, renderWeeklyMailHtml, previewMailBody, closeMailPreviewModal, getMailBody, focusMailEditor, openMailBaselineModal, closeMailBaselineModal, renderMailBaselineList, fetchFullRecord, setMailBodyWithNotice, fillMailBodyFromBaseline, renderMailPage, toggleMailChip, getEjsConfig, isEjsConfigured, isValidEmail, saveEjsConfig, clearEjsConfig, renderEjsStatus, toggleSettingsPanel, sendMail, emailjsPayloadExceedsLimit, sendViaEmailJS, getEmailJsErrorMessage, sendViaMailto, resetMailForm, navigateTo };
-  function bind({ signal }) { bindManagementEvents({ roots: [roots[0]], handlers, signal }); resume(); }
+  function bind({ signal }) { bindFeatureEvents({ roots: [roots[0]], handlers, signal }); resume(); }
   return { ...handlers, bind, leave, resume };
 }

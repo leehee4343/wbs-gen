@@ -43,6 +43,7 @@ export function createAppState({ baseline, storage, session } = {}) {
       (token.analysisRevision === null || token.analysisRevision === analysisRevision) &&
       (token.authRevision === null || token.authRevision === authRevision);
   }
+  function invalidateRequests() { for (const [scope, sequence] of requests) requests.set(scope, sequence + 1); }
   function getSavedProject() { return storage.getItem(PROJECT_STORAGE_KEY); }
   function rememberProject(id) { storage.setItem(PROJECT_STORAGE_KEY, String(id)); }
   function forgetProject() { storage.removeItem(PROJECT_STORAGE_KEY); }
@@ -50,5 +51,5 @@ export function createAppState({ baseline, storage, session } = {}) {
   function rememberAuth() { try { session.setItem(AUTH_SESSION_KEY, '1'); } catch (e) {} }
   function forgetAuth() { try { session.removeItem(AUTH_SESSION_KEY); } catch (e) {} }
   return { getSnapshot, setProject, setValue, setAnalysis, selectProject, beginRequest, isCurrent,
-    getSavedProject, rememberProject, forgetProject, restoreAuth, rememberAuth, forgetAuth };
+    invalidateRequests, getSavedProject, rememberProject, forgetProject, restoreAuth, rememberAuth, forgetAuth };
 }
