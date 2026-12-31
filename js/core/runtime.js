@@ -9,7 +9,7 @@ import { createPrintUi } from '../ui/print.js';
 import { createToastUi } from '../ui/toast.js';
 import { createShellUi } from '../ui/shell.js';
 
-export function createRuntime({ document, window, state, services }) {
+export function createRuntime({ document, window, state, services, pages = {} }) {
   const dialogs = createDialogsUi({ document });
   const toast = createToastUi({ document });
   const pagination = createPaginationUi({ document });
@@ -22,7 +22,7 @@ export function createRuntime({ document, window, state, services }) {
     update: context => ports.renderPage(pageId, context),
     unmount() {}
   })]));
-  const registry = createPageRegistry(controllers);
+  const registry = createPageRegistry(controllers, pages);
   const loader = createViewLoader({ document, registry, host: document.querySelector('main'),
     fetchText: url => window.fetch(url).then(response => { if (!response.ok) throw new Error('화면 로드 실패'); return response.text(); }) });
   const router = createRouter({ registry, loader, window,
@@ -42,6 +42,10 @@ export function createRuntime({ document, window, state, services }) {
     verifyPassword: value => ports.verifyPassword(value), afterLogin: () => ports.afterLogin(),
     showToast: toast.showToast, routes: PAGE_ROUTES, protectedPages: PROTECTED_PAGES });
   function configure(next) { ports = next; }
+  async function prepare() {
+    loader.validateExisting();
+    await Promise.all(registry.filter(entry => entry.templateUrl).map(entry => loader.ensure(entry.pageId)));
+  }
   function init() {
     if (events) return;
     loader.validateExisting();
@@ -86,6 +90,6 @@ export function createRuntime({ document, window, state, services }) {
     }, { ...opts, capture: true });
   }
   function dispose() { events?.abort(); events = null; router.dispose(); pagination.dispose(); auth.dispose(); }
-  return { configure, init, dispose, router, auth, dialogs, toast, pagination, print, shell, registry, loader,
+  return { configure, prepare, init, dispose, router, auth, dialogs, toast, pagination, print, shell, registry, loader,
     routes: PAGE_ROUTES, aliases: NAV_ALIAS, protectedPages: PROTECTED_PAGES };
 }

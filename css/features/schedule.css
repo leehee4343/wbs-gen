@@ -1,0 +1,225 @@
+/* ===================== 대시보드: 공정율 요약 ===================== */
+.progress-hero { flex-direction: row; align-items: center; gap: 28px; flex-wrap: wrap; }
+
+.gauge-wrap { position: relative; width: 136px; height: 136px; flex-shrink: 0; }
+.gauge-wrap svg { width: 136px; height: 136px; transform: rotate(-90deg); }
+.gauge-bg { fill: none; stroke: var(--border-card); stroke-width: 11; }
+.gauge-fill { fill: none; stroke: var(--primary-blue); stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.4, 0, .2, 1); }
+.gauge-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-title);
+  font-variant-numeric: tabular-nums;
+}
+.gauge-label .g-sub { margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+
+.ph-info { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: var(--content-inner-gap); }
+.ph-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ph-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ph-source { font-size: 13px; color: var(--text-muted); }
+
+/* 5.14 건수 타일 */
+.tally-grid, .ph-detail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--content-inner-gap); }
+.tally-item, .ph-detail-item { padding: 12px; border: 1px solid var(--border-card); border-radius: var(--radius-md); background: #fff; }
+.pd-label, .tally-label { font-size: 13px; color: var(--text-muted); }
+.pd-value, .tally-count { margin-top: 4px; font-size: 20px; font-weight: 800; color: var(--text-title); font-variant-numeric: tabular-nums; }
+
+/* ===================== 대시보드: KPI (5.10 · 5.14 To-Do 카드) ===================== */
+.kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--content-object-gap); }
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: var(--content-card-padding);
+  background: #fff;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+a.kpi:hover { box-shadow: var(--shadow-hover); border-color: var(--primary-line); text-decoration: none; }
+.kpi .icon-circle {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary-blue);
+}
+.kpi .icon-circle svg { width: 20px; height: 20px; stroke: currentColor; }
+.kpi.orange .icon-circle { background: #fff1e0; color: var(--point-orange); }
+.kpi.green  .icon-circle { background: #e0f7f1; color: var(--point-green); }
+.kpi.red    .icon-circle { background: var(--danger-bg); color: var(--point-red); }
+.kpi .k-info { min-width: 0; }
+.kpi .k-label { font-size: 13px; color: var(--text-main); }
+.kpi .k-value { margin-top: 2px; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--primary-blue); font-variant-numeric: tabular-nums; }
+.kpi .k-unit { margin-left: 2px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.kpi.red .k-value { color: var(--danger-text); }
+.kpi.green .k-value { color: var(--success-text); }
+.kpi.is-empty .k-value { color: var(--text-sub); }
+
+/* ===================== 업무 목록 (단계 그룹 · TASK 행) ===================== */
+.phase-group { display: flex; flex-direction: column; gap: 6px; }
+.phase-group + .phase-group { margin-top: 10px; }
+.phase-title { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--text-title); }
+.phase-count { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  background: #fff;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.task-row:hover { background: var(--bg-subtle); }
+.task-row.is-delay { border-color: var(--danger-line); }
+
+.task-info { flex: 1; min-width: 0; }
+.t-name { font-size: 14px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.m-tag { padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--text-main); font-size: 13px; }
+.t-activity { color: var(--text-muted); }
+.t-delaydays {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.t-delaydays.warn { border-color: var(--warning-line); background: var(--warning-bg); color: var(--warning-text); }
+
+/* 공정률 막대 공통 형태 */
+.progress-bar { display: flex; align-items: center; gap: 8px; width: 160px; flex-shrink: 0; }
+.progress-track { flex: 1; min-width: 40px; height: 8px; border-radius: var(--radius-full); background: var(--border-card); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: var(--radius-full); background: var(--primary-blue); transition: width .4s ease; }
+.progress-fill.is-delay { background: var(--danger-text); }
+.progress-fill.is-done { background: var(--point-green); }
+.progress-fill.is-upcoming { background: #94a3b8; }   /* 막대 바탕과 구분되도록 범례보다 진한 회색(DF-025) */
+.progress-pct { flex-shrink: 0; min-width: 40px; font-size: 13px; color: var(--text-main); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.progress-pct .actual { color: var(--success-text); }
+.progress-pct .missing { color: var(--danger-text); }
+.task-date { width: 172px; flex-shrink: 0; white-space: nowrap; font-size: 13px; color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.t-meta .is-alert { color: var(--danger-text); }
+
+/* 계획 / 실적 이중 막대 */
+.dual-bar-wrap { display: flex; align-items: center; gap: 10px; width: 460px; flex-shrink: 0; } /* 막대 이름 '계획 진척'·'실적 진척'이 들어가도록 넓힘(IR-02) */
+.dual-bar-row { flex: 1; display: flex; align-items: center; gap: 6px; }
+.dual-bar-label { flex-shrink: 0; font-size: 13px; color: var(--text-muted); }
+.dual-bar-row .progress-bar { flex: 1; width: auto; min-width: 0; flex-shrink: 1; }
+.dual-bar-sep { width: 1px; height: 20px; flex-shrink: 0; background: var(--border-card); }
+.gap-badge { flex-shrink: 0; padding: 1px 6px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gap-badge.behind { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-line); }
+.gap-badge.ahead { background: var(--success-bg); color: var(--success-text); border-color: var(--success-line); }
+
+/* 빈 상태 */
+.empty-msg { padding: 36px 0; text-align: center; font-size: 13px; color: var(--text-muted); }
+.empty-msg.good { color: var(--success-text); }
+.empty-msg.more { padding: 8px 0 0; }
+
+/* ===================== WBS 전체 일정 (필터 · 트리) ===================== */
+.filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filter-row[hidden] { display: none; }
+.filter-row select { min-width: 160px; }
+.filter-row input { flex: 1; min-width: 220px; max-width: 360px; }
+.filter-row input[type="date"] { flex: 0 0 auto; width: 160px; min-width: 0; max-width: none; }
+/* 검색 필터 카드: 조건 입력 행 + 검색 버튼 행을 분리하고, 버튼 행은 카드 오른쪽 끝으로 정렬(DESIGN_GUIDE.md 5.2) */
+.search-filter-card { gap: 0; }
+.search-filter-card .filter-row + .filter-row { margin-top: 12px; }
+.filter-row-label { min-width: 110px; font-size: 13px; color: var(--text-main); flex-shrink: 0; }
+.filter-range-sep { color: var(--text-muted); }
+.quick-range-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-quick-range { padding: 0 12px; }
+.btn-quick-range.active { background: var(--primary-light); color: var(--primary-blue); border-color: var(--primary-line); }
+.filter-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eaedf3; }
+.filter-action-row[hidden] { display: none; }
+
+.tree-ctrl-bar { display: flex; justify-content: flex-end; gap: 8px; }
+.tree-ctrl-bar .btn.is-active { background: var(--primary-light); color: var(--primary-blue); border-color: #bcd6f5; font-weight: 400; }
+
+.wbs-tree { display: flex; flex-direction: column; gap: 8px; }
+.tree-phase { border: 1px solid var(--border-card); border-radius: var(--radius-md); overflow: hidden; background: #fff; }
+.tree-phase-hd, .tree-act-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--transition-fast);
+}
+.tree-phase-hd { min-height: 48px; padding: 8px 16px; background: var(--bg-subtle); }
+.tree-phase-hd:hover { background: var(--bg-hover); }
+.tree-chevron { width: 18px; height: 18px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); transition: transform var(--transition-fast); }
+.tree-phase.open > .tree-phase-hd > .tree-chevron,
+.tree-activity.open > .tree-act-hd > .tree-chevron { transform: rotate(90deg); }
+.tree-phase-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
+.tree-act-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 400; color: var(--text-main); }   /* 활동 행은 목록 항목 — 굵기·타이틀색은 단계 제목만(가이드 3.3, UI-09) */
+.tree-phase-meta, .tree-act-meta { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.tree-chip { padding: 1px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.tc-total { background: var(--bg-hover); color: var(--text-main); border-color: var(--border-card); }
+.tc-done  { background: var(--success-bg); color: var(--success-text); border-color: var(--success-line); }
+.tc-delay { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-line); }
+.tc-prog  { background: var(--primary-light); color: var(--primary-blue); border-color: #bcd6f5; }
+.tree-phase-meta .progress-bar { width: 220px; }
+.tree-act-meta .progress-bar { width: 180px; }
+
+.tree-phase-body { display: none; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--border-card); }
+.tree-phase.open > .tree-phase-body { display: flex; }
+.tree-activity { border: 1px solid var(--border-card); border-radius: var(--radius-md); overflow: hidden; }
+.tree-act-hd { min-height: 44px; padding: 6px 14px; background: #fff; }
+.tree-act-hd:hover { background: var(--bg-subtle); }
+.tree-act-body { display: none; border-top: 1px solid var(--border-light); }
+.tree-activity.open > .tree-act-body { display: block; }
+
+.tree-task-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto 150px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border-light);
+  transition: background var(--transition-fast);
+}
+.tree-task-row:last-child { border-bottom: 0; }
+.tree-task-row:hover { background: var(--bg-subtle); }
+.tree-task-row.is-delay { background: var(--danger-bg); }
+.tree-task-row.is-done .tree-task-name,
+.tree-task-row.is-done .tree-task-dates { color: var(--text-sub); }
+.tree-task-badge { display: flex; align-items: center; }
+.tree-task-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--text-main); }
+.tree-task-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-task-dates { font-size: 13px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tree-task-bar .progress-bar { width: 100%; }
+
+/* 2.5 범례 */
+.legend { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 12px; border-top: 1px solid var(--border-light); font-size: 13px; color: var(--text-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend .lg-done { background: var(--point-green); }
+.legend .lg-delay { background: var(--danger-text); }
+.legend .lg-progress { background: var(--primary-blue); }
+.legend .lg-upcoming { background: #94a3b8; }
+

@@ -10,7 +10,9 @@
 - 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
 - 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증과 의존성 조립 관리
 - 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
-- 화면: `js/app.js`, `css/style.css`. 화면 이전 중에는 `app.js`의 임시 어댑터가 기존 전역 호출을 연결합니다.
+- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 나머지 화면은 `js/app.js`에서 순차 이전합니다.
+- 스타일: `css/style.css`가 `css/common/` 5개와 `css/features/` 2개를 기존 선언 순서로 불러옵니다.
+- 공통 표시 함수: `js/ui/format.js`. 이전 중에는 `app.js`의 임시 어댑터가 기존 호출을 연결합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`
 - 데이터베이스: Supabase 스키마 `wbs_gen` (테이블 `wbs_gen_projects`, `wbs_gen_members`, `wbs_gen_analyses`). 새 환경은 `sql/supabase_setup_wbs_gen.sql`로 생성
 
@@ -54,12 +56,12 @@
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs
 ```
 
-배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
+배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
 
-현재 레지스트리는 기존 18개 화면 DOM을 사용합니다. 라우터는 `mount`·`update`·`unmount`와 `AbortSignal` 계약을 제공하고, 아직 이전하지 않은 화면은 기존 렌더 함수를 호출합니다. 화면별 HTML·이벤트·편집기 이전은 후속 단계에서 진행합니다. 뷰 로더는 main에서 고정 등록한 정적 자원만 허용하며 로드 실패 시 현재 화면을 유지하고 다시 선택하여 재시도할 수 있습니다.
+현재 레지스트리는 18개 화면을 유지하며, 일정 화면 6개(대시보드·금주 한 일·차주 할 일·지연 업무·WBS 전체 일정·분석 결과 조회)는 분리한 HTML과 컨트롤러를 사용합니다. main은 고정 등록한 6개 템플릿을 모두 검증·삽입한 뒤 app.js를 한 번 실행합니다. 초기 로드 실패 시 “다시 시도” 버튼으로 재시도할 수 있습니다. 컨트롤러는 mount·update·unmount와 AbortSignal을 이용해 화면 이탈 시 이벤트와 늦은 응답을 정리합니다. WBS 필터·펼침 상태는 재진입 시 유지합니다. 관리·요구사항·게시판 화면 이전과 임시 어댑터 제거는 후속 단계입니다.
 
 로컬에서도 같은 방식으로 실제 발송을 시험할 수 있습니다. `config/emailjs.config.js` 또는 메일 메뉴의 브라우저 설정에 세 식별자를 입력하고, EmailJS의 허용 도메인에 `http://localhost`를 추가한 뒤 로컬 서버 주소로 접속하세요. `file://` 주소는 EmailJS의 도메인 제한에 걸릴 수 있어 권장하지 않습니다.
 

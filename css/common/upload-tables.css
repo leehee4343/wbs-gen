@@ -1,0 +1,89 @@
+/* ===================== WBS 업데이트 ===================== */
+.upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 24px;
+  border: 2px dashed var(--border-divider);
+  border-radius: var(--radius-md);
+  background: #fff;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.upload-zone:hover, .upload-zone.dragover { border-color: var(--primary-blue); background: var(--bg-subtle); }
+.uz-icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-full); background: var(--primary-light); color: var(--primary-blue); }
+.uz-icon svg { width: 22px; height: 22px; stroke: currentColor; }
+.uz-title { font-size: 15px; color: var(--text-main); }
+.uz-sub { font-size: 13px; color: var(--text-muted); }
+#fileInput { display: none; }
+
+/* 업로드 결과 — 안내 박스(5.9.1) 규격 */
+.upload-status { display: none; }
+.upload-status.show {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  background: #f3f8fe;
+  font-size: 13px;
+  color: var(--text-main);
+  line-height: 1.6;
+}
+.upload-status.show::before {
+  content: '';
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231976d2' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E") center / 20px no-repeat;
+}
+.upload-status.ok { background: var(--success-bg); border-color: var(--success-line); color: var(--success-text); }
+.upload-status.ok::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2300b894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 3 3 5-6'/%3E%3C/svg%3E"); }
+.upload-status.err { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-text); }
+.upload-status.err::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v5M12 16.5h.01'/%3E%3C/svg%3E"); }
+
+/* 최종 저장 바 */
+.save-bar { display: none; align-items: center; gap: 14px; }
+.save-bar.visible { display: flex; }
+.save-bar .notice-body { flex: 1; }
+
+/* ===================== 5.3 데이터 표 ===================== */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-card); border-radius: var(--radius-md); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  height: 40px;
+  padding: 11px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-divider);
+  font-weight: 400;
+  color: var(--text-main);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  line-height: 17px;   /* 패딩 11px×2 + 하단선과 합쳐 머리글 40px(가이드 5.3, UI-05) */
+}
+.data-table td {
+  height: 44px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-light);
+  font-weight: 400;
+  color: var(--text-main);
+  text-align: center;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;   /* 한글 단어 중간에서 끊지 않음(DF-012) */
+}
+.data-table td.cell-nowrap { white-space: nowrap; }
+.data-table :is(th, td) + :is(th, td) { border-left: 1px solid var(--table-column-divider); }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover td { background: var(--bg-subtle); }
+.data-table .table-empty { height: 120px; color: var(--text-muted); }
+.data-table .table-empty:hover { background: transparent; }
+.status-ok { color: var(--success-text); }
+.status-fail { color: var(--danger-text); }
+.text-muted { color: var(--text-muted); }
+

@@ -1,0 +1,38 @@
+/* ===================== 분석 결과 조회 ===================== */
+.hist-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hist-toolbar-label { font-size: 13px; color: var(--text-main); white-space: nowrap; }
+.hist-toolbar select { min-width: 180px; }
+
+.hist-grid { display: flex; flex-direction: column; gap: var(--content-inner-gap); }
+.hist-card {
+  display: grid;
+  grid-template-columns: 124px minmax(180px, 1.2fr) minmax(420px, 2.4fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  background: #fff;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.hist-card:hover { border-color: var(--primary-line); box-shadow: var(--shadow-sm); }
+.hist-card.active-snapshot { border-color: var(--primary-blue); }
+.hist-date-block { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-right: 16px; border-right: 1px solid var(--border-card); }
+.hist-wbs-date { font-size: 16px; font-weight: 700; color: var(--text-title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hist-wbs-date small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.hist-active-badge { display: none; }
+.hist-card.active-snapshot .hist-active-badge { display: inline-flex; }
+.hist-file-block { min-width: 0; }
+.hist-filename { font-size: 14px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-saved-at { margin-top: 4px; font-size: 13px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hist-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.hs-item { padding: 8px 6px; border: 1px solid var(--border-card); border-radius: var(--radius-md); text-align: center; }
+.hs-label { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.hs-value { margin-top: 2px; font-size: 16px; font-weight: 800; color: var(--text-title); font-variant-numeric: tabular-nums; }
+.hs-value.c-green { color: var(--success-text); }
+.hs-value.c-red { color: var(--danger-text); }
+.hs-value.c-accent { color: var(--primary-blue); }
+.hist-footer { display: flex; align-items: center; }
+.hist-actions { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
+.hist-empty { padding: 48px 0; text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+

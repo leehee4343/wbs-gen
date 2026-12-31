@@ -1,0 +1,31 @@
+<section class="page" id="p-history">
+  <div class="page-header">
+    <h1 class="page-title">분석 결과 조회</h1>
+    <ol class="breadcrumb" aria-label="현재 위치">
+      <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+      <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+      <li class="breadcrumb-item current" aria-current="page">분석 결과 조회</li>
+    </ol>
+  </div>
+  <div class="card search-filter-card">
+    <div class="hist-toolbar">
+      <label class="hist-toolbar-label" for="histSearchName">기준일</label>
+      <select id="histSearchName">
+        <option value="">전체</option>
+      </select>
+      <label class="hist-toolbar-label" for="histSortOrder">정렬</label>
+      <select id="histSortOrder">
+        <option value="desc">최신순</option>
+        <option value="asc">오래된순</option>
+      </select>
+    </div>
+    <div class="filter-action-row">
+      <button class="btn btn-search" type="button" data-history-action="search">검색</button>
+    </div>
+  </div>
+  <div class="card">
+    <div id="historyList">
+      <div class="hist-empty">저장된 분석 결과가 없습니다.<br>WBS 업데이트 후 최종 저장을 눌러 기록을 남겨 주세요.</div>
+    </div>
+  </div>
+</section>

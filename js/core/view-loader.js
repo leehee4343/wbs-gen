@@ -5,6 +5,7 @@ export function createViewLoader({ document, registry, host, fetchText }) {
   function validateExisting() {
     for (const entry of registry) {
       const matches = document.querySelectorAll('[id="' + entry.pageId + '"]');
+      if (matches.length === 0 && entry.templateUrl) continue;
       if (matches.length !== 1 || !matches[0].classList.contains('page')) {
         throw new Error('화면 ID 불일치: ' + entry.pageId);
       }
@@ -33,7 +34,8 @@ export function createViewLoader({ document, registry, host, fetchText }) {
       if (new Set(ids).size !== ids.length || ids.some(id => document.getElementById(id))) {
         throw new Error('화면 템플릿 ID 중복: ' + pageId);
       }
-      host.appendChild(root);
+      const slot = host.querySelector?.('template[data-page-slot="' + pageId + '"]');
+      if (slot) slot.replaceWith(root); else host.appendChild(root);
       return root;
     }).finally(() => pending.delete(pageId));
     pending.set(pageId, request);

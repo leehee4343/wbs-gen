@@ -185,227 +185,19 @@
       </div>
 
       <!-- ================= 대시보드 ================= -->
-      <section class="page on" id="p-dash">
-        <div class="page-header">
-          <h1 class="page-title">대시보드</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">대시보드</li>
-          </ol>
-        </div>
-
-        <div class="card progress-hero">
-          <div class="gauge-wrap">
-            <svg viewBox="0 0 130 130" role="img" id="gaugeSvg" aria-label="실적 공정율">
-              <circle class="gauge-bg" cx="65" cy="65" r="54" />
-              <circle class="gauge-fill" id="gaugeFill" cx="65" cy="65" r="54" stroke-dasharray="339" stroke-dashoffset="339" />
-            </svg>
-            <div class="gauge-label" id="gaugeLabel" aria-hidden="true">0%<span class="g-sub">실적</span></div>
-          </div>
-          <div class="ph-info">
-            <div class="ph-head">
-              <div class="ph-title-row">
-                <h2 class="card-title">전체 공정율</h2>
-                <span class="badge-info" id="phMainLabel">계획대로 진행 중</span>
-              </div>
-              <span class="ph-source" id="srcTag">데이터 출처: -</span>
-            </div>
-            <div class="tally-grid">
-              <div class="tally-item">
-                <div class="tally-label" title="기준일까지 경과일로 계산한 계획 진도(가중 합) — TASK 행의 '계획 진척'(엑셀 G열)과 다름">계획 공정율</div>
-                <div class="tally-count" id="phPlanRate">0%</div>
-              </div>
-              <div class="tally-item">
-                <div class="tally-label">실적 공정율</div>
-                <div class="tally-count" id="phActualRate">0%</div>
-              </div>
-              <div class="tally-item">
-                <div class="tally-label">공정 차이</div>
-                <div class="tally-count" id="phGapRate">0%p</div>
-              </div>
-              <div class="tally-item">
-                <div class="tally-label">지연 TASK</div>
-                <div class="tally-count" id="phDelayCnt">0건</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="kpi-row">
-          <a class="kpi" href="#" data-nav="p-all" title="WBS 전체 일정 화면으로 이동">
-            <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18" /></svg></span>
-            <div class="k-info">
-              <div class="k-label">전체 TASK</div>
-              <div class="k-value"><span id="kpiTotal">0</span><span class="k-unit">건</span></div>
-            </div>
-          </a>
-          <a class="kpi orange" href="#" data-nav="p-this" title="금주 한 일 화면으로 이동">
-            <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg></span>
-            <div class="k-info">
-              <div class="k-label">금주 진행 TASK</div>
-              <div class="k-value"><span id="kpiThis">0</span><span class="k-unit">건</span></div>
-            </div>
-          </a>
-          <a class="kpi" href="#" data-nav="p-next" title="차주 할 일 화면으로 이동">
-            <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
-            <div class="k-info">
-              <div class="k-label">차주 예정 TASK</div>
-              <div class="k-value"><span id="kpiNext">0</span><span class="k-unit">건</span></div>
-            </div>
-          </a>
-          <a class="kpi red" href="#" data-nav="p-delay" title="지연 업무 화면으로 이동">
-            <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.86a2 2 0 00-3.4 0z" /></svg></span>
-            <div class="k-info">
-              <div class="k-label">지연 TASK</div>
-              <div class="k-value"><span id="kpiDelay">0</span><span class="k-unit">건</span></div>
-            </div>
-          </a>
-          <a class="kpi green" href="#" data-nav="p-all" title="WBS 전체 일정 화면으로 이동">
-            <span class="icon-circle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg></span>
-            <div class="k-info">
-              <div class="k-label">완료 TASK</div>
-              <div class="k-value"><span id="kpiDone">0</span><span class="k-unit">건</span></div>
-            </div>
-          </a>
-        </div>
-
-        <div class="card" id="dashDelayCard">
-          <div class="card-header">
-            <h2 class="card-title">지연 업무</h2>
-            <a class="widget-more" href="#" data-nav="p-delay">더보기 +</a>
-          </div>
-          <div id="dashDelayPreview"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">금주 핵심 업무</h2>
-            <div class="card-meta">
-              <span id="thisWeekRangeLabel"></span>
-              <a class="widget-more" href="#" data-nav="p-this">더보기 +</a>
-            </div>
-          </div>
-          <div id="dashThisPreview"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">차주 준비 업무</h2>
-            <div class="card-meta">
-              <span id="nextWeekRangeLabel"></span>
-              <a class="widget-more" href="#" data-nav="p-next">더보기 +</a>
-            </div>
-          </div>
-          <div id="dashNextPreview"></div>
-        </div>
-      </section>
+      <template data-page-slot="p-dash"></template>
 
       <!-- ================= 금주 한 일 ================= -->
-      <section class="page" id="p-this">
-        <div class="page-header">
-          <h1 class="page-title">금주 한 일</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">금주 한 일</li>
-          </ol>
-        </div>
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">금주 업무 목록</h2>
-            <div class="card-meta" id="thisWeekRangeLabel2"></div>
-          </div>
-          <div id="thisWeekList"></div>
-        </div>
-      </section>
+      <template data-page-slot="p-this"></template>
 
       <!-- ================= 차주 할 일 ================= -->
-      <section class="page" id="p-next">
-        <div class="page-header">
-          <h1 class="page-title">차주 할 일</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">차주 할 일</li>
-          </ol>
-        </div>
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">차주 업무 목록</h2>
-            <div class="card-meta">
-              <span id="nextWeekRangeLabel2"></span>
-              <button class="btn btn-secondary" type="button" onclick="copyNextWeekText()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-                텍스트 복사
-              </button>
-            </div>
-          </div>
-          <div id="nextWeekList"></div>
-        </div>
-      </section>
+      <template data-page-slot="p-next"></template>
 
       <!-- ================= 지연 업무 ================= -->
-      <section class="page" id="p-delay">
-        <div class="page-header">
-          <h1 class="page-title">지연 업무</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">지연 업무</li>
-          </ol>
-        </div>
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">지연 업무 목록</h2>
-            <div class="card-meta" id="delayCountLabel"></div>
-          </div>
-          <div id="delayList"></div>
-        </div>
-      </section>
+      <template data-page-slot="p-delay"></template>
 
       <!-- ================= 전체 일정 ================= -->
-      <section class="page" id="p-all">
-        <div class="page-header">
-          <h1 class="page-title">WBS 전체 일정</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">WBS 전체 일정</li>
-          </ol>
-        </div>
-        <div class="card">
-          <div class="card-header">
-            <div class="filter-row">
-              <span class="filter-row-label">단계</span>
-              <select id="filterPhase" aria-label="단계">
-                <option value="">전체 단계</option>
-              </select>
-              <span class="filter-row-label">상태</span>
-              <select id="filterStatus" aria-label="상태">
-                <option value="">전체 상태</option>
-                <option value="done">완료</option>
-                <option value="delay">지연</option>
-                <option value="progress">진행중</option>
-                <option value="upcoming">예정</option>
-              </select>
-              <span class="filter-row-label">검색어</span>
-              <input type="text" id="filterKeyword" placeholder="TASK명 검색" aria-label="TASK명 검색">
-            </div>
-            <div class="tree-ctrl-bar">
-              <button class="btn btn-secondary" type="button" data-depth="phase" aria-pressed="false" onclick="setTreeDepth('phase')">단계만 보기</button>
-              <button class="btn btn-secondary" type="button" data-depth="activity" aria-pressed="false" onclick="setTreeDepth('activity')">활동까지 보기</button>
-              <button class="btn btn-secondary" type="button" data-depth="task" aria-pressed="false" onclick="setTreeDepth('task')">세부업무까지 보기</button>
-            </div>
-          </div>
-          <div id="wbsTree" class="wbs-tree"></div>
-          <div class="legend">
-            <span><i class="lg-done"></i>완료</span>
-            <span><i class="lg-delay"></i>지연</span>
-            <span><i class="lg-progress"></i>진행중</span>
-            <span><i class="lg-upcoming"></i>예정</span>
-          </div>
-        </div>
-      </section>
+      <template data-page-slot="p-all"></template>
 
       <!-- ================= 요구사항 명세서 ================= -->
       <section class="page" id="p-req">
@@ -952,37 +744,7 @@
       </section>
 
       <!-- ================= 분석 결과 조회 ================= -->
-      <section class="page" id="p-history">
-        <div class="page-header">
-          <h1 class="page-title">분석 결과 조회</h1>
-          <ol class="breadcrumb" aria-label="현재 위치">
-            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
-            <li class="breadcrumb-item current" aria-current="page">분석 결과 조회</li>
-          </ol>
-        </div>
-        <div class="card search-filter-card">
-          <div class="hist-toolbar">
-            <label class="hist-toolbar-label" for="histSearchName">기준일</label>
-            <select id="histSearchName">
-              <option value="">전체</option>
-            </select>
-            <label class="hist-toolbar-label" for="histSortOrder">정렬</label>
-            <select id="histSortOrder">
-              <option value="desc">최신순</option>
-              <option value="asc">오래된순</option>
-            </select>
-          </div>
-          <div class="filter-action-row">
-            <button class="btn btn-search" type="button" onclick="onHistSearchClick()">검색</button>
-          </div>
-        </div>
-        <div class="card">
-          <div id="historyList">
-            <div class="hist-empty">저장된 분석 결과가 없습니다.<br>WBS 업데이트 후 최종 저장을 눌러 기록을 남겨 주세요.</div>
-          </div>
-        </div>
-      </section>
+      <template data-page-slot="p-history"></template>
 
       <!-- ================= 구성원 관리 ================= -->
       <section class="page" id="p-members">

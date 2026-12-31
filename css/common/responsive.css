@@ -1,0 +1,51 @@
+/* ===================== 4.6 반응형 (1440 · 1280 · 1100 · 760) ===================== */
+@media (max-width: 1440px) {
+  .hist-card { grid-template-columns: 124px minmax(180px, 1fr) auto; }
+  .hist-stats { grid-column: 1 / -1; grid-row: 2; }
+  .hist-footer { grid-column: 3; grid-row: 1; justify-self: end; }
+  .hist-actions { grid-template-columns: repeat(2, auto); }
+  .dual-bar-wrap { width: 400px; }
+}
+
+@media (max-width: 1280px) {
+  .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .header-value { max-width: 160px; }
+}
+
+@media (max-width: 1100px) {
+  .header-value { max-width: 120px; }
+  .tally-grid, .ph-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-row { flex-wrap: wrap; }
+  .task-info { flex-basis: calc(100% - 80px); }
+  .dual-bar-wrap, .task-row > .progress-bar { width: 100%; }
+  .task-date { width: auto; text-align: left; }
+  .tree-task-row { grid-template-columns: 64px minmax(0, 1fr) 120px; }
+  .tree-task-dates { display: none; }
+  .hist-card { grid-template-columns: 1fr; }
+  .hist-date-block { border-right: 0; padding-right: 0; flex-direction: row; align-items: center; gap: 10px; }
+  .hist-stats { grid-row: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hist-footer { grid-column: auto; grid-row: auto; justify-self: start; }
+}
+
+@media (max-width: 760px) {
+  .header-sidebar-zone { width: var(--sidebar-collapsed-width); padding: 0 14px; justify-content: center; }
+  .header-brand, .header-sep { display: none; }
+  .header-right { gap: 10px; padding-right: 16px; }
+  .sidebar { width: var(--sidebar-collapsed-width); }
+  .nav-section-label,
+  .nav-section-toggle { font-size: 0; padding: 8px 0; margin: 8px 10px; border-top: 1px solid var(--border-card); }
+  .nav-section-chevron, .nav-section-toggle .icon { display: none; }
+  .nav-section:not(.open) > .nav-section-body { display: block; }
+  .nav-section-body { padding-left: 0; }
+  .nav-item { justify-content: center; padding: 0; }
+  .nav-label, .nav-count { display: none !important; }
+  .main-content { padding: 16px 16px 32px; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .member-form-grid, .ejs-fields, .proj-form-grid { grid-template-columns: 1fr; }
+  .col-span-2 { grid-column: auto; }
+  .mail-row { grid-template-columns: 1fr; gap: 6px; }
+  .breadcrumb { display: none; }
+  .toast-stack { right: 16px; left: 16px; }
+  .toast { min-width: 0; max-width: none; }
+}
+

@@ -8,6 +8,7 @@ import * as validation from './domain/validation.js';
 import { createAppState } from './core/app-state.js';
 import { bindLegacyState } from './core/legacy-state.js';
 import { createRuntime } from './core/runtime.js';
+import { createScheduleFeature, SCHEDULE_VIEWS } from './features/schedule/controller.js';
 import { createSupabaseService } from './services/supabase-client.js';
 import { createIndexedDbService } from './services/indexed-db.js';
 import { createAnalysesService } from './services/analyses.js';
@@ -40,10 +41,39 @@ const services = {
 window.WbsState = state;
 window.WbsServices = Object.freeze(services);
 bindLegacyState(window, state, supabase);
-window.WbsRuntime = createRuntime({ document, window, state, services });
+let scheduleFeature;
+const pages = Object.fromEntries(Object.entries(SCHEDULE_VIEWS).map(([pageId, name]) => [pageId, {
+  templateUrl: new URL('../views/schedule/' + name + '.html', import.meta.url).href,
+  createController: () => scheduleFeature.createController(pageId)
+}]));
+window.WbsRuntime = createRuntime({ document, window, state, services, pages });
 // 기존 실행기의 최초 경로 관찰만 보존합니다. 실제 소유자는 router입니다.
 Object.defineProperty(window, '_startRoutePending', { configurable: true,
   get: () => window.WbsRuntime.router.isStartPending() });
-const legacyScript = document.createElement('script');
-legacyScript.src = new URL('./app.js', import.meta.url).href;
-document.body.appendChild(legacyScript);
+let starting = null, started = false;
+function showStartupError(error) {
+  console.error('화면 준비 오류:', error);
+  document.querySelector('[data-startup-error]')?.remove();
+  const box = document.createElement('div'); box.className = 'card'; box.dataset.startupError = ''; box.setAttribute('role', 'alert');
+  const message = document.createElement('p'); message.textContent = '해당 자료를 찾을 수 없습니다.';
+  const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn btn-primary'; retry.textContent = '다시 시도';
+  retry.addEventListener('click', () => { retry.disabled = true; startApplication(); });
+  box.append(message, retry); document.querySelector('main').prepend(box);
+}
+function startApplication() {
+  if (started || starting) return starting;
+  starting = window.WbsRuntime.prepare().then(() => {
+    if (!scheduleFeature) scheduleFeature = createScheduleFeature({ document, window, state, services,
+      domain: window.WbsDomain, ui: window.WbsRuntime,
+      actions: { restoreAnalysis: id => window.restoreAnalysis(id), downloadAnalysisFile: id => window.downloadAnalysisFile(id) } });
+    window.WbsSchedule = scheduleFeature; // 8단계까지 기존 호출만 연결합니다.
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script'); script.src = new URL('./app.js', import.meta.url).href;
+      script.onload = resolve; script.onerror = () => { script.remove(); reject(new Error('실행 파일을 불러오지 못했습니다.')); };
+      document.body.appendChild(script);
+    });
+  }).then(() => { started = true; document.querySelector('[data-startup-error]')?.remove(); })
+    .catch(showStartupError).finally(() => { starting = null; });
+  return starting;
+}
+startApplication();

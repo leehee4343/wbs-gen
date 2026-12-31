@@ -1,0 +1,127 @@
+/* ===================== 구성원 관리 ===================== */
+.member-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.member-toolbar-left { font-size: 13px; color: var(--text-muted); }
+.member-toolbar-left strong { font-weight: 400; color: var(--primary-blue); font-variant-numeric: tabular-nums; }
+.member-form-panel {
+  display: none;
+  flex-direction: column;
+  gap: var(--content-inner-gap);
+  padding: 16px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+.member-form-panel.open { display: flex; }
+.member-form-panel h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
+.member-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.mf-group { display: flex; flex-direction: column; gap: 6px; }
+.mf-group[hidden] { display: none; }
+.member-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.member-role-badge { display: inline-flex; padding: 3px 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 400; background: var(--info-bg); color: var(--info); border: 1px solid #bae6fd; }
+.member-actions { display: flex; justify-content: center; gap: 8px; white-space: nowrap; }
+.member-actions .btn-row + .btn-row { margin-left: 0; }
+
+/* ===================== 일정 관련 메일보내기 ===================== */
+.list-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.grid-page-summary { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+select.select-per-page { width: auto; min-width: 104px; height: 38px; }
+.pagination-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 16px; }
+.btn-page-nav, .btn-page-num {
+  padding: 5px 10px; font-size: 13px; font-weight: 400; font-synthesis: none; line-height: 1.4;
+  color: var(--text-main); background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer;
+}
+.btn-page-nav:hover:not(:disabled), .btn-page-num:hover:not(.active) { background: var(--bg-hover); }
+.btn-page-num.active { color: #fff; background: var(--primary-blue); border-color: var(--primary-blue); }
+.btn-page-nav:disabled { background: #f8fafc; color: var(--text-muted); cursor: default; }
+.ejs-panel { border: 1px solid var(--border-card); border-radius: var(--radius-md); overflow: hidden; }
+.ejs-panel.panel-card { background: var(--bg-white); }
+.ejs-panel-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 16px;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--transition-fast);
+}
+.ejs-panel-hd:hover { background: var(--bg-subtle); }
+.ejs-panel-hd-left { font-size: 15px; font-weight: 700; color: var(--text-title); }
+.ejs-panel-hd-right { display: flex; align-items: center; gap: 10px; }
+.ejs-chevron { color: var(--text-muted); transition: transform var(--transition-fast); }
+.ejs-panel.open .ejs-chevron { transform: rotate(180deg); }
+.ejs-panel-body { display: none; flex-direction: column; gap: 16px; padding: 16px; border-top: 1px solid var(--border-card); }
+.ejs-panel.open .ejs-panel-body { display: flex; }
+
+.ejs-status-badge { display: inline-flex; padding: 3px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.ejs-status-badge.ok { background: var(--success-bg); color: var(--success-text); border-color: var(--success-line); }
+.ejs-status-badge.warn { background: var(--warning-bg); color: var(--warning-text); border-color: var(--warning-line); }
+
+.ejs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }   /* 한 행 최대 2개(가이드 5.3.1·5.5, UI-06) */
+.ejs-fields.cols-1 { grid-template-columns: minmax(0, 1fr); }   /* 주소·키처럼 긴 값은 한 줄에 하나 */
+.ejs-fields .row-start { grid-column: 1; }
+.ejs-field { display: flex; flex-direction: column; gap: 6px; }
+.ejs-field input { width: 100%; }
+.ejs-field-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ejs-source-note { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); } /* 적용 중인 설정 출처 안내(IR-06) */
+
+.mail-form { display: flex; flex-direction: column; }
+.mail-row { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border-light); }
+.mail-row:first-child { padding-top: 0; }
+.mail-row > label { font-size: 13px; font-weight: 400; color: var(--text-main); white-space: nowrap; }
+.mail-body-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; border-bottom: 0; }
+.mail-body-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mail-from-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--control-radius);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  color: var(--text-main);
+  justify-self: start;
+}
+.mail-from-addr { color: var(--text-muted); }
+.mail-input { width: 100%; }
+
+/* 선택 칩 (5.2) */
+.mail-chip-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; }
+.mail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-full);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-main);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+.mail-chip:hover { border-color: var(--primary-line); color: var(--primary-blue); }
+.mail-chip.selected { background: var(--primary-light); border-color: var(--primary-line); color: var(--primary-blue); }
+.mail-chip-sub { color: var(--text-muted); }
+.mail-chip.selected .mail-chip-sub { color: var(--primary-blue); }
+.mail-chip-empty { font-size: 13px; color: var(--text-muted); }
+
+/* Quill은 툴바를 편집 영역(#mailBody) 앞 형제로 삽입하므로 두 요소를 하나의 입력 필드처럼 잇습니다 */
+.mail-body-row .ql-toolbar.ql-snow { border: 1px solid var(--border-divider); border-radius: var(--control-radius) var(--control-radius) 0 0; background: var(--bg-subtle); font-family: 'Pretendard'; padding: 8px 10px; }
+.mail-body-row .ql-toolbar.ql-snow + .mail-editor { margin-top: -8px; }
+.mail-editor.ql-container.ql-snow { border: 1px solid var(--border-divider); border-top: 0; border-radius: 0 0 var(--control-radius) var(--control-radius); background: #fff; font-family: 'Pretendard'; font-size: 13.5px; color: var(--text-main); transition: box-shadow var(--transition-fast); }
+.mail-editor.ql-container.ql-snow:focus-within { box-shadow: 0 0 0 2px rgba(25, 118, 210, .15); }
+.mail-editor .ql-editor { min-height: 280px; padding: 14px; line-height: 1.8; }
+.mail-editor .ql-editor.ql-blank::before { color: var(--text-placeholder); font-style: normal; left: 14px; right: 14px; }
+
+.mail-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border-light); }
+.mail-actions-note { font-size: 13px; color: var(--text-muted); }
+.mail-actions-right { display: flex; gap: 8px; }
+

@@ -16,5 +16,12 @@ export function createShellUi({ document }) {
     if (toggle) toggle.setAttribute('aria-expanded', 'true');
   }
 
-  return { toggleSidebar, expandNavSectionFor };
+  function updateScheduleSummary({ date, thisCount, nextCount, delayCount }) {
+    document.getElementById('todayLabel').textContent = date;
+    document.getElementById('navCountThis').textContent = thisCount;
+    document.getElementById('navCountNext').textContent = nextCount;
+    document.getElementById('navCountDelay').textContent = delayCount;
+  }
+  function historyBadge() { return document.getElementById('navCountHistory'); }
+  return { toggleSidebar, expandNavSectionFor, updateScheduleSummary, historyBadge };
 }

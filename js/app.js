@@ -75,24 +75,22 @@
     // 화면 읽기용 날짜는 가이드 7장 YYYY.MM.DD(기간은 "YYYY.MM.DD ~ YYYY.MM.DD") — 예전 m/d(요일) 표기 대체(UI-01)
     function fmtShort(d) { return WbsDomain.date.fmtShort(d); }
     // 엑셀·사용자 입력값을 화면에 넣을 때 HTML 태그로 해석되지 않고 글자 그대로 보이게 함(DF-001)
-    function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function esc(...args) { return WbsSchedule.shared.esc(...args); }
     function addDays(d, n) { return WbsDomain.date.addDays(d, n); }
     function startOfDay(d) { return WbsDomain.date.startOfDay(d); }
 
     // 공정률 막대 공통 형태: 막대 + 오른쪽 비율. tone: is-delay(빨강) / is-done(초록) / 없으면 파랑
-    function progressBarHtml(percent, tone = '', text = `${percent}%`) {
-      return `<div class="progress-bar"><div class="progress-track"><div class="progress-fill ${tone}" style="width:${percent}%"></div></div><span class="progress-pct">${text}</span></div>`;
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function progressBarHtml(...args) { return WbsSchedule.shared.progressBarHtml(...args); }
 
     // 상태별 막대 색 — 예정은 범례·배지와 같은 회색 계열(DF-025)
     function hasActualValue(t) { return WbsDomain.schedule.hasActualValue(t); }
 
-    function statusBarTone(st) { return { delay: 'is-delay', done: 'is-done', upcoming: 'is-upcoming' }[st] || ''; }
-    function groupBarTone(delay, done, progress, total) {
-      if (delay > 0) return 'is-delay';
-      if (done === total) return 'is-done';
-      return done === 0 && progress === 0 ? 'is-upcoming' : '';
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function statusBarTone(...args) { return WbsSchedule.shared.statusBarTone(...args); }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function groupBarTone(...args) { return WbsSchedule.shared.groupBarTone(...args); }
 
     function getWeekRange(date) { return WbsDomain.date.getWeekRange(date); }
 
@@ -110,85 +108,18 @@
     const STATUS_LABEL = WbsDomain.schedule.STATUS_LABEL;
 
     /* ===================== 렌더링 ===================== */
-    function badgeHtml(st) { return `<span class="badge ${st}">${STATUS_LABEL[st]}</span>`; }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function badgeHtml(...args) { return WbsSchedule.shared.badgeHtml(...args); }
 
-    function taskRowHtml(t, showPlanActual = false) {
-      const st = taskStatus(t);
-      const start = parseDate(t.start), end = parseDate(t.end);
-      const dateLabel = (start && end) ? `${fmtShort(start)} ~ ${fmtShort(end)}` : '-';
-      const barTone = statusBarTone(st);
-      const dd = delayDays(t);
-      const ap = t.actualProgress;
-      const progGap = (ap !== undefined && ap < t.progress) ? t.progress - ap : 0;
-      const delayNote = dd > 0
-        ? `<span class="t-delaydays">${dd}일 지연</span>`
-        : (st === 'delay' && isDelayByDate(t) ? `<span class="t-delaydays">마감일 도래</span>` : '');
-      const progGapNote = (progGap > 0 && dd === 0)
-        ? `<span class="t-delaydays warn">실적 ${progGap}%p 미달</span>`
-        : '';
-      const phasePart = t.phase ? `<span class="m-tag">${esc(t.phase)}</span>` : '';
-      const actPart = t.activity ? `<span class="t-activity">${esc(t.activity)}</span>` : '';
-      const delivPart = t.deliverable ? `<span class="m-tag">산출물: ${esc(t.deliverable)}</span>` : '';
-
-      // 실적 시트 값이 없으면 actualProgress에는 계획값이 복사되어 있으므로 값이 아닌 hasActual로 판단(DF-031)
-      const hasActual = hasActualValue(t);
-      const hasDiff = hasActual && ap !== t.progress;
-      let progressHtml;
-      if (showPlanActual || hasDiff || (!hasActual && st === 'delay')) {   // 예정 행에는 실적 미입력을 표시하지 않음(DF-031)
-        const actualValue = hasActual ? ap : 0;
-        const diff = actualValue - t.progress;
-        const gapClass = diff < 0 ? 'behind' : 'ahead';
-        const gapStr = (diff > 0 ? '+' : '') + diff + '%p';
-        const gapBadge = hasActual ? `<span class="gap-badge ${gapClass}">${gapStr}</span>` : '<span class="gap-badge behind">실적 미입력</span>';
-        // 막대 이름은 엑셀 값임을 드러내 대시보드 '계획 공정율'(경과일 기준)과 구분(IR-02)
-        progressHtml = `
-    <div class="dual-bar-wrap">
-      <div class="dual-bar-row">
-        <span class="dual-bar-label" title="엑셀 계획 진척율(G열)">계획 진척</span>
-        ${progressBarHtml(t.progress)}
-      </div>
-      <div class="dual-bar-sep"></div>
-      <div class="dual-bar-row">
-        <span class="dual-bar-label" title="엑셀 실적 진척율(실적 시트 G열)">실적 진척</span>
-        ${progressBarHtml(actualValue, 'is-done', hasActual ? actualValue + '%' : '-')}
-      </div>
-      ${gapBadge}
-    </div>`;
-      } else {
-        progressHtml = progressBarHtml(t.progress, barTone);
-      }
-
-      return `
-  <div class="task-row ${st === 'delay' ? 'is-delay' : ''}">
-    ${badgeHtml(st)}
-    <div class="task-info">
-      <div class="t-name">${esc(t.task)}</div>
-      <div class="t-meta">${phasePart}${actPart}${delivPart}${delayNote}${progGapNote}</div>
-    </div>
-    ${progressHtml}
-    <div class="task-date">${dateLabel}</div>
-  </div>`;
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function taskRowHtml(...args) { return WbsSchedule.shared.taskRowHtml(...args); }
 
     function groupByPhase(list) { return WbsDomain.schedule.groupByPhase(list); }
 
     // keepOrder: 넘겨받은 순서를 유지(지연 업무는 BR-09 심각도 순, DF-004). 그 외 목록은 묶음 안을 시작일 순으로 정렬
     // 일정 화면의 업무 목록은 페이징 없이 전체를 한 번에 표시
-    function renderTaskGroup(container, list, emptyMsg, emptyGood, showPlanActual = false, keepOrder = false) {
-      if (list.length === 0) {
-        container.innerHTML = `<div class="empty-msg ${emptyGood ? 'good' : ''}">${emptyMsg}</div>`;
-        return;
-      }
-      const grouped = groupByPhase(list);
-      let html = '';
-      grouped.forEach((tasks, phase) => {
-        html += `<div class="phase-group"><h3 class="phase-title">${esc(phase)}<span class="phase-count">${tasks.length}건</span></h3>`;
-        if (!keepOrder) tasks.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-        tasks.forEach(t => html += taskRowHtml(t, showPlanActual));
-        html += `</div>`;
-      });
-      container.innerHTML = html;
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderTaskGroup(...args) { return WbsSchedule.shared.renderTaskGroup(...args); }
 
     function getTasksInRange(rangeStart, rangeEnd, excludeUpcoming = false) { return WbsDomain.schedule.getTasksInRange(WBS_DATA, TODAY, rangeStart, rangeEnd, excludeUpcoming); }
 
@@ -201,262 +132,39 @@
 
     function getDelayTasks() { return WbsDomain.schedule.getDelayTasks(WBS_DATA, TODAY); }
 
-    function renderDashboardPreview(container, list, max, emptyMsg, sortFn) {
-      if (list.length === 0) {
-        container.innerHTML = `<div class="empty-msg good">${emptyMsg}</div>`;
-        return;
-      }
-      const sorted = sortFn ? [...list].sort(sortFn) : [...list].sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-      const top = sorted.slice(0, max);
-      let html = '<div class="phase-group">';
-      top.forEach(t => html += taskRowHtml(t));
-      html += '</div>';
-      if (sorted.length > max) {
-        html += `<div class="empty-msg more">외 ${sorted.length - max}건이 더 있습니다.</div>`;
-      }
-      container.innerHTML = html;
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderDashboardPreview(...args) { return WbsSchedule.shared.renderDashboardPreview(...args); }
 
-    const CHEVRON_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`;
 
-    function renderWbsTree() {
-      const phaseFilter = document.getElementById('filterPhase').value;
-      const statusFilter = document.getElementById('filterStatus').value;
-      const kw = document.getElementById('filterKeyword').value.trim().toLowerCase();
-
-      const rows = WBS_DATA.filter(t => {
-        if (phaseFilter && t.phase !== phaseFilter) return false;
-        const st = taskStatus(t);
-        if (statusFilter && st !== statusFilter) return false;
-        if (kw && !(t.task || '').toLowerCase().includes(kw)) return false;
-        return true;
-      });
-
-      if (rows.length === 0) {
-        document.getElementById('wbsTree').innerHTML = `<div class="empty-msg">조건에 맞는 TASK가 없습니다.</div>`;
-        markTreeDepth(null);
-        return;
-      }
-
-      // 단계 → 활동 → task 그룹핑 (원래 순서 유지)
-      const phaseMap = new Map();
-      rows.forEach(t => {
-        const ph = t.phase || '기타';
-        const ac = t.activity || '기타';
-        if (!phaseMap.has(ph)) phaseMap.set(ph, new Map());
-        const actMap = phaseMap.get(ph);
-        if (!actMap.has(ac)) actMap.set(ac, []);
-        actMap.get(ac).push(t);
-      });
-
-      const hasFilter = !!(phaseFilter || statusFilter || kw);
-      let html = '';
-
-      phaseMap.forEach((actMap, phase) => {
-        const phaseTasks = [...actMap.values()].flat();
-        const total = phaseTasks.length;
-        const done  = phaseTasks.filter(t => taskStatus(t) === 'done').length;
-        const delay = phaseTasks.filter(t => taskStatus(t) === 'delay').length;
-        const prog  = phaseTasks.filter(t => taskStatus(t) === 'progress').length;
-        const avgProg = total ? weightedProgress(phaseTasks) : 0;
-
-        const isOpen = hasFilter ? 'open' : 'open'; // 기본 단계 펼침
-        html += `
-<div class="tree-phase ${isOpen}">
-  <div class="tree-phase-hd" role="button" tabindex="0" aria-expanded="true" onclick="toggleTreeNode(this, '.tree-phase')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTreeNode(this, '.tree-phase');}">
-    <span class="tree-chevron">${CHEVRON_SVG}</span>
-    <span class="tree-phase-name">${esc(phase)}</span>
-    <div class="tree-phase-meta">
-      <span class="tree-chip tc-total">${total}건</span>
-      ${done  > 0 ? `<span class="tree-chip tc-done">완료 ${done}</span>` : ''}
-      ${delay > 0 ? `<span class="tree-chip tc-delay">지연 ${delay}</span>` : ''}
-      ${prog  > 0 ? `<span class="tree-chip tc-prog">진행 ${prog}</span>` : ''}
-      ${progressBarHtml(avgProg, groupBarTone(delay, done, prog, total))}
-    </div>
-  </div>
-  <div class="tree-phase-body">`;
-
-        actMap.forEach((tasks, activity) => {
-          const aDone  = tasks.filter(t => taskStatus(t) === 'done').length;
-          const aDelay = tasks.filter(t => taskStatus(t) === 'delay').length;
-          const aProg  = tasks.filter(t => taskStatus(t) === 'progress').length;
-          const aAvg   = tasks.length ? weightedProgress(tasks) : 0;
-          const actOpen = hasFilter ? 'open' : '';
-
-          html += `
-    <div class="tree-activity ${actOpen}">
-      <div class="tree-act-hd" role="button" tabindex="0" aria-expanded="${actOpen ? 'true' : 'false'}" onclick="toggleTreeNode(this, '.tree-activity')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTreeNode(this, '.tree-activity');}">
-        <span class="tree-chevron">${CHEVRON_SVG}</span>
-        <span class="tree-act-name">${esc(activity)}</span>
-        <div class="tree-act-meta">
-          <span class="tree-chip tc-total">${tasks.length}건</span>
-          ${aDelay > 0 ? `<span class="tree-chip tc-delay">지연 ${aDelay}</span>` : ''}
-          ${aProg  > 0 ? `<span class="tree-chip tc-prog">진행 ${aProg}</span>` : ''}
-          ${progressBarHtml(aAvg, groupBarTone(aDelay, aDone, aProg, tasks.length))}
-        </div>
-      </div>
-      <div class="tree-act-body">`;
-
-          tasks.forEach(t => {
-            const st = taskStatus(t);
-            const dd = delayDays(t);
-            const start = parseDate(t.start), end = parseDate(t.end);
-            const actualEnd = parseDate(t.actual_end);
-            const dateStr = `${fmtDot(start)} ~ ${fmtDot(end)}${st === 'done' && actualEnd ? ` · 완료 ${fmtDot(actualEnd)}` : ''}`;
-            const delayText = dd > 0
-              ? `<span class="t-delaydays">${dd}일 지연</span>`
-              : (st === 'delay' && isDelayByDate(t) ? `<span class="t-delaydays">마감일 도래</span>` : '');
-            const rowCls = st === 'delay' ? 'is-delay' : (st === 'done' ? 'is-done' : '');
-            const barCls = statusBarTone(st);
-            const ap = t.actualProgress;
-            const showDual = ap !== undefined && ap !== t.progress;
-            const titleAttr = ` title="${esc(t.task + (t.deliverable ? ' | 산출물: ' + t.deliverable : ''))}"`;
-            const noActual = !hasActualValue(t) && st !== 'upcoming';   // DF-031
-            const pctText = noActual ? `${t.progress}% · <span class="missing">미입력</span>` : (showDual ? `${t.progress}% · <span class="actual" title="실적">${ap}%</span>` : `${t.progress}%`);
-
-            html += `
-        <div class="tree-task-row ${rowCls}">
-          <div class="tree-task-badge">${badgeHtml(st)}</div>
-          <div class="tree-task-name"${titleAttr}><span class="tree-task-text">${esc(t.task)}</span>${delayText}</div>
-          <div class="tree-task-dates">${dateStr}</div>
-          <div class="tree-task-bar">
-            ${progressBarHtml(t.progress, barCls, pctText)}
-          </div>
-        </div>`;
-          });
-
-          html += `</div></div>`;
-        });
-
-        html += `</div></div>`;
-      });
-
-      document.getElementById('wbsTree').innerHTML = html;
-      markTreeDepth(hasFilter ? 'task' : 'activity');   // 처음 그릴 때의 펼침 상태와 맞춤
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderWbsTree(...args) { return WbsSchedule.tree.renderWbsTree(...args); }
 
     // 트리 단계·활동 머리글은 키보드(Enter·Space)로도 펼치고 접으며 펼침 상태를 aria-expanded로 알림(DF-017)
-    function toggleTreeNode(header, nodeSelector) {
-      const open = header.closest(nodeSelector).classList.toggle('open');
-      header.setAttribute('aria-expanded', String(open));
-      markTreeDepth(null);   // 한 줄씩 직접 펼치면 어느 보기에도 해당하지 않음
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function toggleTreeNode(...args) { return WbsSchedule.tree.toggleTreeNode(...args); }
 
     // 펼침 수준 버튼 표시 — depth: phase(단계만) / activity(활동까지) / task(TASK까지) / null(직접 조정)
-    function markTreeDepth(depth) {
-      document.querySelectorAll('.tree-ctrl-bar [data-depth]').forEach(btn => {
-        const active = btn.dataset.depth === depth;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', String(active));
-      });
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function markTreeDepth(...args) { return WbsSchedule.tree.markTreeDepth(...args); }
 
-    function setTreeDepth(depth) {
-      const setOpen = (selector, open) => document.querySelectorAll('#wbsTree ' + selector).forEach(el => {
-        el.classList.toggle('open', open);
-        const header = el.querySelector(':scope > .tree-phase-hd, :scope > .tree-act-hd');
-        if (header) header.setAttribute('aria-expanded', String(open));
-      });
-      setOpen('.tree-phase', depth !== 'phase');
-      setOpen('.tree-activity', depth === 'task');
-      markTreeDepth(depth);
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function setTreeDepth(...args) { return WbsSchedule.tree.setTreeDepth(...args); }
 
-    function renderAllTable() { renderWbsTree(); }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderAllTable(...args) { return WbsSchedule.tree.renderWbsTree(...args); }
 
     /* 계획 공정율: 오늘 기준으로 시작했어야 할 TASK 비중 (경과일 기준 선형 계획 진도) */
     function calcPlanRate() { return WbsDomain.schedule.calcPlanRate(WBS_DATA, TODAY); }
     /* 실적 공정율: 가중치 * 실적 진척율 (실적 시트 없으면 계획 진척율 사용) */
     function calcActualRate() { return WbsDomain.schedule.calcActualRate(WBS_DATA); }
 
-    function renderAll() {
-      const [wMon, wSun] = getWeekRange(TODAY);
-      const [nMon, nSun] = getWeekRange(addDays(TODAY, 7));
-      const nFri = addDays(nMon, 4);
-
-      document.getElementById('todayLabel').textContent = fmtDot(TODAY) + ' (' + ['일', '월', '화', '수', '목', '금', '토'][TODAY.getDay()] + ')';
-      const srcTag = document.getElementById('srcTag');
-      srcTag.textContent = '데이터 출처: ' + (CURRENT_SOURCE_NAME || '-');
-      srcTag.title = CURRENT_SOURCE_NAME || '';
-
-      const thisLabel = `${fmtShort(wMon)} ~ ${fmtShort(wSun)}`;
-      const nextLabel = `${fmtShort(nMon)} ~ ${fmtShort(nFri)}`;
-      ['thisWeekRangeLabel', 'thisWeekRangeLabel2'].forEach(id => document.getElementById(id).textContent = thisLabel);
-      ['nextWeekRangeLabel', 'nextWeekRangeLabel2'].forEach(id => document.getElementById(id).textContent = nextLabel);
-
-      const thisWeekTasks = getThisWeekWorkTasks(wMon, wSun);     // 금주: 완료·진행·지연 업무 전체
-      const nextWeekTasks = getTasksInRange(nMon, nFri);          // 차주: 월~금 예정 업무
-      const delayTasks = getDelayTasks();
-
-      renderTaskGroup(document.getElementById('thisWeekList'), thisWeekTasks, '이번 주에 진행한 TASK가 없습니다.', false, true);
-      renderTaskGroup(document.getElementById('nextWeekList'), nextWeekTasks, '다음 주에 예정된 TASK가 없습니다.');
-      renderTaskGroup(document.getElementById('delayList'), delayTasks, '현재 지연된 TASK가 없습니다. 계획대로 진행 중입니다.', true, false, true);
-
-      renderDashboardPreview(document.getElementById('dashThisPreview'), thisWeekTasks, 4, '이번 주에 진행한 TASK가 없습니다.');
-      renderDashboardPreview(document.getElementById('dashNextPreview'), nextWeekTasks, 4, '다음 주에 예정된 TASK가 없습니다.');
-      renderDashboardPreview(document.getElementById('dashDelayPreview'), delayTasks, 4, '현재 지연된 TASK가 없습니다. 계획대로 진행 중입니다.', (a, b) => delayDays(b) - delayDays(a));
-
-      // 사이드바 카운트
-      document.getElementById('navCountThis').textContent = thisWeekTasks.length;
-      document.getElementById('navCountNext').textContent = nextWeekTasks.length;
-      document.getElementById('navCountDelay').textContent = delayTasks.length;
-      const dateCnt = delayTasks.filter(t => isDelayByDate(t)).length;
-      const gapCnt  = delayTasks.length - dateCnt;
-      const delayBreakdown = dateCnt > 0 && gapCnt > 0
-        ? `마감 초과 ${dateCnt}건 · 실적 미달 ${gapCnt}건`
-        : gapCnt > 0 ? `실적 미달 ${gapCnt}건` : `마감 초과 ${dateCnt}건`;   // 마감 당일은 지연이 아니므로 "도래" 표현 삭제(IR-01)
-      document.getElementById('delayCountLabel').textContent = `총 ${delayTasks.length}건 (${delayBreakdown})`;
-
-      // KPI
-      document.getElementById('kpiTotal').textContent = WBS_DATA.length;
-      document.getElementById('kpiThis').textContent = thisWeekTasks.length;
-      document.getElementById('kpiNext').textContent = nextWeekTasks.length;
-      document.getElementById('kpiDelay').textContent = delayTasks.length;
-      document.getElementById('kpiDone').textContent = WBS_DATA.filter(t => taskStatus(t) === 'done').length;
-
-      // 공정율 게이지
-      const planRate = calcPlanRate();
-      const actualRate = calcActualRate();
-      // 표시 자릿수(소수 1자리)로 반올림해 '-0.0%p' 같은 표기를 막습니다.
-      // 화면에 보이는 계획·실적(소수 1자리) 값의 차이로 계산해 분석 결과 카드(저장 요약)와 같은 값을 표시(DF-015)
-      const gap = Math.round((+actualRate.toFixed(1) - +planRate.toFixed(1)) * 10) / 10 || 0;
-      document.getElementById('phPlanRate').textContent = planRate.toFixed(1) + '%';
-      document.getElementById('phActualRate').textContent = actualRate.toFixed(1) + '%';
-      document.getElementById('phGapRate').textContent = (gap >= 0 ? '+' : '') + gap.toFixed(1) + '%p';
-      // 분석 결과 카드·상태 배지와 같은 3단계: -0.5 미만 빨강 / ±0.5 이내 기본색 / +0.5 초과 초록(IR-15)
-      // 색은 인라인 style 대신 의미 클래스로(가이드 8장 인라인 스타일 금지, UI-03)
-      const gapEl = document.getElementById('phGapRate');
-      gapEl.classList.toggle('is-danger', gap < -0.5); gapEl.classList.toggle('is-success', gap > 0.5);
-      document.getElementById('phDelayCnt').textContent = delayTasks.length + '건';
-      document.getElementById('phDelayCnt').classList.toggle('is-danger', delayTasks.length > 0);
-      const mainLabel = document.getElementById('phMainLabel');
-      mainLabel.textContent = gap < -0.5 ? '계획 대비 지연 중' : (gap > 0.5 ? '계획 대비 선행 중' : '계획대로 진행 중');
-      mainLabel.className = gap < -0.5 ? 'badge-danger' : (gap > 0.5 ? 'badge-success' : 'badge-info');
-      document.getElementById('gaugeLabel').innerHTML = actualRate.toFixed(1) + '%<span class="g-sub">실적</span>';
-      document.getElementById('gaugeSvg').setAttribute('aria-label', `실적 공정율 ${actualRate.toFixed(1)}%, 계획 공정율 ${planRate.toFixed(1)}%`);
-      document.getElementById('kpiDelay').closest('.kpi').classList.toggle('is-empty', delayTasks.length === 0);
-      const circumference = 339.292;
-      const offset = circumference - (circumference * Math.min(100, actualRate) / 100);
-      document.getElementById('gaugeFill').setAttribute('stroke-dashoffset', offset);   // 인라인 style 대신 SVG 속성(UI-03)
-
-      renderAllTable();
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderAll(...args) { return WbsSchedule.renderAll(...args); }
 
     /* ===================== 필터 초기화 ===================== */
-    function initFilters() {
-      const sel = document.getElementById('filterPhase');
-      sel.innerHTML = '<option value="">전체 단계</option>';
-      const phases = [...new Set(WBS_DATA.map(t => t.phase))];
-      phases.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p; opt.textContent = p;
-        sel.appendChild(opt);
-      });
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function initFilters(...args) { return WbsSchedule.tree.initFilters(...args); }
 
-    document.getElementById('filterPhase').addEventListener('change', renderAllTable);
-    document.getElementById('filterStatus').addEventListener('change', renderAllTable);
-    document.getElementById('filterKeyword').addEventListener('input', renderAllTable);
 
     // COR-003: 공통 실제 구현은 js/ui/shell.js, 8단계까지 기존 호출 연결.
     function toggleSidebar(...args) { return WbsRuntime.shell.toggleSidebar(...args); }
@@ -2637,10 +2345,8 @@
     }
 
     // 기준일 선택은 즉시 반영하지 않고 '검색' 버튼을 눌렀을 때만 적용(2026-12-28 사용자 결정 — 초기화 버튼 제거)
-    function onHistSearchClick() {
-      resetListPage('history');
-      renderHistoryPage();
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function onHistSearchClick(...args) { return WbsSchedule.history.onHistSearchClick(...args); }
 
     /* ===================== 프로젝트 구성원 관리 ===================== */
     /* 연락처 공통 규격: 휴대폰 번호를 숫자만 입력해도 010-1234-5678 형식으로 저장·표시 */
@@ -2910,79 +2616,9 @@
 
     // 분석 이력은 IndexedDB/클라우드에서 비동기로 불러온다. 이전 요청이 늦게
     // 끝나면 방금 고른 날짜의 결과를 다시 전체 목록으로 덮어쓰지 않도록 한다.
-    let historyRenderVersion = 0;
 
-    function renderHistoryPage() {
-      const request = WbsState.beginRequest('history');
-      const renderVersion = ++historyRenderVersion;
-      const sel = document.getElementById('histSearchName');
-      if (!sel) return;
-      const selectedDate = sel.value;
-      const container = document.getElementById('historyList');
-
-      getCombinedHistoryList().then(all => {
-        if (renderVersion !== historyRenderVersion || !WbsState.isCurrent(request)) return;
-        const badge = document.getElementById('navCountHistory');
-        if (badge) {
-          badge.textContent = all.length; badge.hidden = !(all.length > 0);
-        }
-
-        // SELECT 옵션 갱신 (wbsDate 내림차순 — 최신 기준일이 위, 중복 제거)
-        const dates = [...new Set(all.map(r => r.wbsDate))].sort((a, b) => b.localeCompare(a));
-        sel.innerHTML = '<option value="">전체</option>' +
-          dates.map(d => `<option value="${d}"${d === selectedDate ? ' selected' : ''}>${fmtDot(d)}</option>`).join('');
-
-        // 정렬 드롭다운(2026-12-28 추가) — 기본 최신순(UI-10과 동일), 오래된순 선택 시 역순
-        const sortDir = document.getElementById('histSortOrder')?.value === 'asc' ? -1 : 1;
-        const list = all.filter(r => !selectedDate || r.wbsDate === selectedDate)
-          .sort((a, b) => sortDir * (b.wbsDate.localeCompare(a.wbsDate) || (b.savedAt || '').localeCompare(a.savedAt || '')));
-
-        renderListControls('history', container, list.length, renderHistoryPage);
-        if (list.length === 0) {
-          container.innerHTML = all.length === 0
-            ? `<div class="hist-empty">저장된 분석 결과가 없습니다.<br>WBS 업데이트 후 최종 저장을 눌러 기록을 남겨 주세요.</div>`
-            : `<div class="hist-empty">조회된 데이터가 없습니다. 기준일 조건을 초기화해 주세요.</div>`;
-          return;
-        }
-
-        const currentWbsDate = fmt(TODAY);
-        let html = '<div class="hist-grid">';
-        listSlice('history', list).forEach(r => {
-          const isActive = r.wbsDate === currentWbsDate && r.fileName === CURRENT_SOURCE_NAME;
-          const s = r.summary;
-          const gap = s.actualRate - s.planRate;
-          const gapStr = (gap >= 0 ? '+' : '') + gap.toFixed(1) + '%p';
-          const gapColor = gap < -0.5 ? 'c-red' : (gap > 0.5 ? 'c-green' : '');
-          html += `
-<div class="hist-card${isActive ? ' active-snapshot' : ''}">
-  <div class="hist-date-block">
-    <div class="hist-wbs-date">${fmtDot(r.wbsDate)}<small>기준일</small></div>
-    <span class="hist-active-badge badge-info">현재 분석 중</span>
-  </div>
-  <div class="hist-file-block">
-    <div class="hist-filename" title="${esc(r.fileName)}">${esc(r.fileName)}</div>
-    <div class="hist-saved-at">저장 ${fmtSavedAt(r.savedAt)}</div>
-  </div>
-  <div class="hist-stats">
-    <div class="hs-item"><div class="hs-label">전체 TASK</div><div class="hs-value">${s.total}</div></div>
-    <div class="hs-item"><div class="hs-label">완료</div><div class="hs-value c-green">${s.done}</div></div>
-    <div class="hs-item"><div class="hs-label">지연</div><div class="hs-value ${s.delay > 0 ? 'c-red' : ''}">${s.delay}</div></div>
-    <div class="hs-item"><div class="hs-label" title="기준일까지 경과일로 계산한 계획 진도(가중 합)">계획 공정율</div><div class="hs-value">${s.planRate}%</div></div>
-    <div class="hs-item"><div class="hs-label">실적 공정율</div><div class="hs-value c-accent">${s.actualRate}%</div></div>
-    <div class="hs-item"><div class="hs-label">Gap</div><div class="hs-value ${gapColor}">${gapStr}</div></div>
-  </div>
-  <div class="hist-footer">
-    <div class="hist-actions">
-      <button type="button" class="btn btn-primary" onclick="restoreAnalysis(${r.id})">불러오기</button>
-      <button type="button" class="btn btn-secondary" onclick="downloadAnalysisFile(${r.id})">파일 다운로드</button>
-    </div>
-  </div>
-</div>`;
-        });
-        html += '</div>';
-        container.innerHTML = html;
-      });
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function renderHistoryPage(...args) { return WbsSchedule.history.renderHistoryPage(...args); }
 
     function updateUrlParam(id) {
       WbsState.setValue('analysisId', id || null);
@@ -2997,20 +2633,8 @@
     // includeEmpty: true면 세 구역이 모두 비어도 머리글은 남겨 반환(메일 본문의 표 변환이 항상 되게 함) — 기본은 기존처럼 전부 비면 ''
     function buildNextWeekText(data, baseline, sourceName, includeEmpty = false) { return WbsDomain.report.buildNextWeekText(data, baseline, sourceName, includeEmpty); }
 
-    function copyNextWeekText() {
-      const text = buildNextWeekText(WBS_DATA, TODAY, CURRENT_SOURCE_NAME);
-      if (!text) { showToast('복사할 금주 한 일, 차주 할 일 또는 지연 업무가 없습니다.', ''); return; }
-      const [wMon, wSun] = getWeekRange(TODAY);
-      const thisWeekTasks = getThisWeekWorkTasks(wMon, wSun);
-      const [nMon] = getWeekRange(addDays(TODAY, 7));
-      const nFri = addDays(nMon, 4);
-      const tasks = getTasksInRange(nMon, nFri);
-      const delayTasks = getDelayTasks();
-
-      navigator.clipboard.writeText(text)
-        .then(() => showToast(`금주 한 일 ${thisWeekTasks.length}건 · 차주 할 일 ${tasks.length}건 · 지연 업무 ${delayTasks.length}건 복사 완료`, 'ok'))
-        .catch(() => { copyFallbackDialog(text, '보고 텍스트 복사'); });
-    }
+    // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
+    function copyNextWeekText(...args) { return WbsSchedule.nextWeek.copyNextWeekText(...args); }
 
 
     function restoreAnalysis(id) {
@@ -3553,7 +3177,6 @@
     /* ===================== 초기 실행 ===================== */
     // COR-003 4단계: 아직 이전하지 않은 화면의 렌더 포트만 공통 레지스트리에 등록합니다.
     function renderLegacyPage(pageId) {
-      if (pageId === 'p-history') return renderHistoryPage();
       if (pageId === 'p-projects') return renderProjectsPage();
       if (pageId === 'p-members') { resetMemberFilter(); return renderMembersPage(); }
       if (pageId === 'p-mail') return renderMailPage();

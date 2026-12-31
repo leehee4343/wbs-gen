@@ -1,0 +1,42 @@
+<section class="page" id="p-all">
+  <div class="page-header">
+    <h1 class="page-title">WBS 전체 일정</h1>
+    <ol class="breadcrumb" aria-label="현재 위치">
+      <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+      <li class="breadcrumb-item">일정·공정율 분석</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+      <li class="breadcrumb-item current" aria-current="page">WBS 전체 일정</li>
+    </ol>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="filter-row">
+        <span class="filter-row-label">단계</span>
+        <select id="filterPhase" aria-label="단계">
+          <option value="">전체 단계</option>
+        </select>
+        <span class="filter-row-label">상태</span>
+        <select id="filterStatus" aria-label="상태">
+          <option value="">전체 상태</option>
+          <option value="done">완료</option>
+          <option value="delay">지연</option>
+          <option value="progress">진행중</option>
+          <option value="upcoming">예정</option>
+        </select>
+        <span class="filter-row-label">검색어</span>
+        <input type="text" id="filterKeyword" placeholder="TASK명 검색" aria-label="TASK명 검색">
+      </div>
+      <div class="tree-ctrl-bar">
+        <button class="btn btn-secondary" type="button" data-depth="phase" aria-pressed="false">단계만 보기</button>
+        <button class="btn btn-secondary" type="button" data-depth="activity" aria-pressed="false">활동까지 보기</button>
+        <button class="btn btn-secondary" type="button" data-depth="task" aria-pressed="false">세부업무까지 보기</button>
+      </div>
+    </div>
+    <div id="wbsTree" class="wbs-tree"></div>
+    <div class="legend">
+      <span><i class="lg-done"></i>완료</span>
+      <span><i class="lg-delay"></i>지연</span>
+      <span><i class="lg-progress"></i>진행중</span>
+      <span><i class="lg-upcoming"></i>예정</span>
+    </div>
+  </div>
+</section>

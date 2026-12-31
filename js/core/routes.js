@@ -13,9 +13,10 @@ export const NAV_ALIAS = {
 };
 export const PROTECTED_PAGES = new Set(['p-projects', 'p-upload', 'p-members', 'p-mail', 'p-weekly-form', 'p-minutes-form']);   // 관리자 전용 서비스 메뉴 전체(DF-024) + 게시판 작성·수정 페이지(2026-12-29 목록/상세/등록·수정 페이지 분리). 목록·상세는 기존처럼 공개 조회
 
-export function createPageRegistry(controllers = {}) {
+export function createPageRegistry(controllers = {}, pages = {}) {
   return Object.freeze(Object.entries(PAGE_ROUTES).map(([pageId, route]) => Object.freeze({
     pageId, route, navPageId: NAV_ALIAS[pageId] || pageId, protected: PROTECTED_PAGES.has(pageId),
-    templateUrl: null, createController: controllers[pageId] || (() => ({}))
+    templateUrl: pages[pageId]?.templateUrl || null,
+    createController: pages[pageId]?.createController || controllers[pageId] || (() => ({}))
   })));
 }
