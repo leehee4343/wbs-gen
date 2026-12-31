@@ -4291,6 +4291,11 @@
 
     // 프로젝트 관리의 기본 필터는 '활성 프로젝트'(2단계 P행)
     let _projStatusFilter = 'active';
+    // 검색어·수행연도·기간 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(요구사항 명세서·게시판과 같은 검색 UI 통일, 2026-12-31)
+    let _projKeyword = '';
+    let _projYear = '';
+    let _projDateFrom = '';
+    let _projDateTo = '';
 
     function setProjStatusFilter(status) {
       _projStatusFilter = status;
@@ -4303,29 +4308,90 @@
       renderProjectList();
     }
 
-    // 프로젝트 관리는 레이어 팝업이 아닌 화면(2026-12-29) — 목록·검색은 화면으로, 등록 폼만 화면 안 인라인 패널로 유지
+    function onProjSearchClick() {
+      _projKeyword = document.getElementById('projSearchKeyword').value;
+      _projYear = document.getElementById('projSearchYear').value;
+      _projDateFrom = document.getElementById('projSearchDateFrom').value;
+      _projDateTo = document.getElementById('projSearchDateTo').value;
+      resetListPage('projects');
+      renderProjectList();
+    }
+
+    function onProjResetClick() {
+      _projKeyword = ''; _projYear = ''; _projDateFrom = ''; _projDateTo = '';
+      resetListPage('projects');
+      renderProjectList();
+    }
+
+    // 목록·검색·추가·수정 모두 화면 안에서 처리 — 디자인 가이드 6.2.1·E9에 따라 입력 폼은 레이어 팝업으로 두지 않음(2026-12-31)
     function renderProjectsPage() {
       closeProjAddForm();
       setProjStatusFilter('active');
     }
 
+    // 수정 중인 프로젝트의 원본 데이터(상태 전환에 사용) — 목록이 아닌 수정 화면에서 활성화/비활성화를 처리하기 위함(2026-12-31)
+    let _projFormEditData = null;
+
     function openProjAddForm(editData) {
+      _projFormEditData = editData || null;
       document.getElementById('projAddFormTitle').textContent = editData ? '프로젝트 수정' : '새 프로젝트 추가';
       document.getElementById('pfEditId').value = editData ? editData.id : '';
       document.getElementById('pfName').value = editData ? (editData.name || '') : '';
-      document.getElementById('projAddForm').classList.add('open');
+      document.getElementById('pfYear').value = editData && editData.year ? editData.year : '';
+      document.getElementById('pfStartDate').value = editData ? (editData.start_date || '') : '';
+      document.getElementById('pfEndDate').value = editData ? (editData.end_date || '') : '';
+      const statusRow = document.getElementById('pfStatusRow');
+      if (editData) {
+        const isActive = editData.is_active !== false;
+        const badge = document.getElementById('pfStatusBadge');
+        badge.textContent = isActive ? '활성' : '비활성';
+        badge.className = isActive ? 'badge-success' : 'badge-warning';
+        document.getElementById('pfToggleStatusBtn').textContent = isActive ? '비활성화' : '재활성화';
+        statusRow.hidden = false;
+      } else {
+        statusRow.hidden = true;
+      }
+      const panel = document.getElementById('projAddForm');
+      panel.classList.add('open');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       setTimeout(() => document.getElementById('pfName').focus(), 50);
     }
 
     function closeProjAddForm() {
+      _projFormEditData = null;
       document.getElementById('projAddForm').classList.remove('open');
+    }
+
+    // 프로젝트 수정 화면의 "비활성화/재활성화" 버튼 — 목록에서 바로 처리하지 않고 수정 화면에서만 상태를 바꾼다(2026-12-31)
+    async function onProjFormToggleStatus() {
+      if (!_projFormEditData) return;
+      const makeActive = _projFormEditData.is_active === false;
+      const ok = await toggleProjectActive(_projFormEditData, makeActive);
+      if (ok) closeProjAddForm();
     }
 
     function saveProjForm() {
       const name = document.getElementById('pfName').value.trim();
       if (!name) { showToast('프로젝트명을 입력하세요.', 'err'); document.getElementById('pfName').focus(); return; }
+      const yearRaw = document.getElementById('pfYear').value.trim();
+      const year = yearRaw ? Number(yearRaw) : null;
+      if (yearRaw && (!Number.isInteger(year) || year < 2000 || year > 2099)) {
+        showToast('수행연도는 2000~2099 사이의 숫자로 입력하세요.', 'err');
+        document.getElementById('pfYear').focus();
+        return;
+      }
+      const startDate = document.getElementById('pfStartDate').value || null;
+      const endDate = document.getElementById('pfEndDate').value || null;
+      if (startDate && endDate && endDate < startDate) {
+        showToast('종료일은 시작일 이후여야 합니다.', 'err');
+        document.getElementById('pfEndDate').focus();
+        return;
+      }
       const editId = document.getElementById('pfEditId').value;
-      const record = { name };
+      const record = { name, start_date: startDate, end_date: endDate };
+      // year는 값이 있을 때만 payload에 넣는다 — sql/supabase_setup_wbs_gen.sql의 year 컬럼 추가를 아직 실행하지 않은 환경에서도
+      // 연도를 입력하지 않는 한 프로젝트 추가·수정 자체는 계속 동작하게 하기 위함(DF-신규)
+      if (year !== null) record.year = year;
       const client = getSupabaseClient();
       if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
 
@@ -4346,8 +4412,9 @@
             _currentProject = row;
             updateProjectUI();
           }
-          renderProjectList();
         }
+        // 추가·수정 모두 목록을 바로 새로고침 — 새 프로젝트 추가 시 selectProject()는 목록을 다시 그리지 않아 방금 만든 항목이 보이지 않는 문제가 있었음(DF-신규)
+        renderProjectList();
       }).catch(err => {
         const msg = err?.message || String(err);
         if (msg.includes('does not exist') || msg.includes('relation')) {
@@ -4392,91 +4459,113 @@
     }
 
     function renderProjectList() {
+      const tbody = document.getElementById('projTableBody');
       const client = getSupabaseClient();
       if (!client) {
-        document.getElementById('projList').innerHTML = '<div class="proj-empty">Supabase 연결이 필요합니다.</div>';
+        tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Supabase 연결이 필요합니다.</td></tr>';
         return;
       }
-      document.getElementById('projList').innerHTML = '<div class="proj-empty">불러오는 중…</div>';
+      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">불러오는 중…</td></tr>';
       client.from('wbs_gen_projects').select('*').order('name').then(({ data, error }) => {
         if (error) {
           const m = error?.message || String(error);
           if (m.includes('does not exist') || m.includes('relation')) {
-            document.getElementById('projList').innerHTML = '<div class="proj-empty is-error">Supabase 테이블이 없습니다.<br>Supabase SQL Editor에서 sql/supabase_setup_wbs_gen.sql을 실행해 주세요.</div>';
+            tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Supabase 테이블이 없습니다.<br>Supabase SQL Editor에서 sql/supabase_setup_wbs_gen.sql을 실행해 주세요.</td></tr>';
           } else {
             showToast('프로젝트 목록 오류: ' + m, 'err');
           }
           return;
         }
         const all = data || [];
-        const keyword = (document.getElementById('projSearchKeyword')?.value || '').trim().toLowerCase();
+        const kwInput = document.getElementById('projSearchKeyword');
+        if (kwInput) kwInput.value = _projKeyword;
+        const fromInput = document.getElementById('projSearchDateFrom');
+        if (fromInput) fromInput.value = _projDateFrom;
+        const toInput = document.getElementById('projSearchDateTo');
+        if (toInput) toInput.value = _projDateTo;
+        // 수행연도 검색 select는 실제 등록된 값만 보기 좋게 최신순으로 제공
+        const yearSelect = document.getElementById('projSearchYear');
+        if (yearSelect) {
+          const years = Array.from(new Set(all.map(p => p.year).filter(Boolean))).sort((a, b) => b - a);
+          yearSelect.innerHTML = '<option value="">전체</option>' + years.map(y => `<option value="${y}">${y}년</option>`).join('');
+          yearSelect.value = _projYear;
+        }
+        const keyword = _projKeyword.trim().toLowerCase();
         // 기본 필터는 '활성 프로젝트', '비활성 프로젝트'·'전체'도 제공(2단계 P행). 검색어는 프로젝트명 포함 검색(2026-12-29 화면 전환)
+        // 수행연도·기간 검색 추가(2026-12-31) — 기간은 검색 범위와 프로젝트 기간이 겹치면 일치로 본다. 기간 정보가 전혀 없는 프로젝트는 기간 검색 시 제외
         const list = all.filter(p => {
           const statusOk = _projStatusFilter === 'inactive' ? p.is_active === false
             : _projStatusFilter === 'all' ? true
             : p.is_active !== false;
-          return statusOk && (!keyword || (p.name || '').toLowerCase().includes(keyword));
+          const yearOk = !_projYear || String(p.year || '') === _projYear;
+          const periodOk = (!_projDateFrom && !_projDateTo) || (
+            (p.start_date || p.end_date) &&
+            (!_projDateTo || !p.start_date || p.start_date <= _projDateTo) &&
+            (!_projDateFrom || !p.end_date || p.end_date >= _projDateFrom)
+          );
+          return statusOk && yearOk && periodOk && (!keyword || (p.name || '').toLowerCase().includes(keyword));
         });
-        renderListControls('projects', document.getElementById('projList'), list.length, renderProjectList);
+        renderListControls('projects', tbody.closest('.table-wrap'), list.length, renderProjectList);
         if (list.length === 0) {
-          document.getElementById('projList').innerHTML = keyword
-            ? '<div class="proj-empty">검색 결과가 없습니다. 검색어를 확인해 주세요.</div>'
+          const searched = keyword || _projYear || _projDateFrom || _projDateTo;
+          const emptyMsg = searched
+            ? '검색 결과가 없습니다. 검색 조건을 확인해 주세요.'
             : (_projStatusFilter === 'active'
-              ? '<div class="proj-empty">등록된 프로젝트가 없습니다.<br>새 프로젝트 추가를 눌러 시작해 주세요.</div>'
-              : '<div class="proj-empty">해당하는 프로젝트가 없습니다.</div>');
+              ? '등록된 프로젝트가 없습니다. 새 프로젝트 추가를 눌러 시작해 주세요.'
+              : '해당하는 프로젝트가 없습니다.');
+          tbody.innerHTML = `<tr><td colspan="6" class="table-empty">${emptyMsg}</td></tr>`;
           return;
         }
-        document.getElementById('projList').innerHTML = listSlice('projects', list).map(p => {
+        const dash = '<span class="text-muted">-</span>';
+        const offset = listOffset('projects');
+        tbody.innerHTML = listSlice('projects', list).map((p, i) => {
           const isCurrent = _currentProject && _currentProject.id === p.id;
           const isActive = p.is_active !== false;
-          const dates = (p.start_date || p.end_date) ? `${p.start_date || '?'} ~ ${p.end_date || '?'}` : '';
+          const period = (p.start_date || p.end_date) ? `${fmtDot(p.start_date)} ~ ${fmtDot(p.end_date)}` : dash;
           const escapedP = esc(JSON.stringify(p));
-          const statusBadge = isActive ? '' : `<span class="badge-warning">비활성${p.deactivated_at ? ' · ' + esc(fmtDot(String(p.deactivated_at).slice(0, 10))) : ''}</span>`;
-          return `<div class="proj-card${isCurrent ? ' current-proj' : ''}${isActive ? '' : ' is-inactive'}">
-            <div class="proj-card-info">
-              <div class="proj-card-name">${esc(p.name)} ${statusBadge}</div>
-              ${p.description ? `<div class="proj-card-desc">${esc(p.description)}</div>` : ''}
-              ${dates ? `<div class="proj-card-dates">${esc(dates)}</div>` : ''}
-            </div>
-            <div class="proj-card-actions">
-              ${isCurrent
-                ? '<span class="badge-info">현재 선택</span>'
-                : `<button type="button" class="btn btn-primary btn-row" onclick="selectProject(JSON.parse(this.dataset.p))" data-p="${escapedP}">선택</button>`
-              }
-              ${isActive ? `<button type="button" class="btn btn-secondary btn-row" onclick="openProjAddForm(JSON.parse(this.dataset.p))" data-p="${escapedP}">프로젝트명 수정</button>` : ''}
-              <button type="button" class="btn btn-secondary btn-row" onclick="toggleProjectActive(JSON.parse(this.dataset.p), ${isActive ? 'false' : 'true'})" data-p="${escapedP}">${isActive ? '비활성화' : '재활성화'}</button>
-              ${isActive ? '' : `<button type="button" class="btn btn-delete btn-row" onclick="deleteProjConfirm(JSON.parse(this.dataset.p))" data-p="${escapedP}">완전 삭제</button>`}
-            </div>
-          </div>`;
+          const statusCell = isActive
+            ? '<span class="badge-success">활성</span>'
+            : `<span class="badge-warning">비활성${p.deactivated_at ? '<br>' + esc(fmtDot(String(p.deactivated_at).slice(0, 10))) : ''}</span>`;
+          return `<tr${isCurrent ? ' class="current-proj-row"' : ''}>
+            <td>${offset + i + 1}</td>
+            <td>${esc(p.name)}</td>
+            <td>${p.year ? esc(String(p.year)) + '년' : dash}</td>
+            <td class="cell-nowrap">${period}</td>
+            <td>${statusCell}</td>
+            <td><div class="proj-table-actions">
+              <button type="button" class="btn btn-secondary btn-row" onclick="openProjAddForm(JSON.parse(this.dataset.p))" data-p="${escapedP}">수정</button>
+              <button type="button" class="btn btn-delete btn-row" onclick="deleteProjConfirm(JSON.parse(this.dataset.p))" data-p="${escapedP}">삭제</button>
+            </div></td>
+          </tr>`;
         }).join('');
       });
     }
 
-    // 프로젝트 상태 변경(2단계 P행: 활성화·비활성화는 관리자가 바로, 자료는 삭제되지 않고 그대로 보존)
+    // 프로젝트 상태 변경 — 목록이 아닌 프로젝트 수정 화면에서만 호출(2026-12-31). 자료는 삭제되지 않고 그대로 보존.
+    // 반환값은 상태 변경이 실제로 이뤄졌는지(성공)이며, 호출부(onProjFormToggleStatus)가 수정 화면을 닫을지 판단하는 데 쓴다.
     async function toggleProjectActive(p, makeActive) {
       const verb = makeActive ? '재활성화' : '비활성화';
       const extra = makeActive ? '' : ' 비활성화해도 저장된 WBS·구성원 자료는 삭제되지 않고 그대로 보존됩니다. 일반 사용자 접근은 관리자 확인 후로 제한됩니다.';
-      if (!(await confirmDialog(`"${p.name}" 프로젝트를 ${verb}하시겠습니까?${extra}`, { title: `프로젝트 ${verb}`, okLabel: verb }))) return;
+      if (!(await confirmDialog(`"${p.name}" 프로젝트를 ${verb}하시겠습니까?${extra}`, { title: `프로젝트 ${verb}`, okLabel: verb }))) return false;
       const client = getSupabaseClient();
-      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
+      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return false; }
       const patch = makeActive ? { is_active: true, deactivated_at: null } : { is_active: false, deactivated_at: new Date().toISOString() };
-      client.from('wbs_gen_projects').update(patch).eq('id', p.id).select().single().then(({ data, error }) => {
-        if (error) { showToast('상태 변경 오류: ' + error.message, 'err'); return; }
-        showToast(`"${p.name}" 프로젝트가 ${verb}되었습니다.`, 'ok');
-        if (_currentProject && _currentProject.id === p.id) { _currentProject = data; updateProjectUI(); }
-        renderProjectList();
-      });
+      const { data, error } = await client.from('wbs_gen_projects').update(patch).eq('id', p.id).select().single();
+      if (error) { showToast('상태 변경 오류: ' + error.message, 'err'); return false; }
+      showToast(`"${p.name}" 프로젝트가 ${verb}되었습니다.`, 'ok');
+      if (_currentProject && _currentProject.id === p.id) { _currentProject = data; updateProjectUI(); }
+      renderProjectList();
+      return true;
     }
 
-    // 완전 삭제는 비활성 상태에서만 제공: 경고 → 확인 → 비밀번호 재확인 → 삭제 진행 → 정리(2단계 P행)
+    // 목록의 삭제는 활성·비활성 상태와 무관하게 바로 제공: 경고 → 확인 → 비밀번호 재확인 → 삭제 진행 → 정리(2026-12-31, 목록 관리는 수정·삭제로 단순화)
     // 경고 문구에 3·4단계에서 추가된 요구사항·게시판·첨부파일도 포함(DF-037)
     async function deleteProjConfirm(p) {
-      if (p.is_active !== false) { showToast('완전 삭제는 비활성화한 뒤에만 할 수 있습니다.', 'err'); return; }
-      if (!(await confirmDialog(`"${p.name}" 프로젝트를 완전 삭제하면 저장된 WBS 분석 결과, 구성원, 요구사항 명세서, 주간보고서·회의록(첨부파일 포함) 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 완전 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      // 로그인 상태여도 완전 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
+      if (!(await confirmDialog(`"${p.name}" 프로젝트를 삭제하면 저장된 WBS 분석 결과, 구성원, 요구사항 명세서, 주간보고서·회의록(첨부파일 포함) 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
+      // 로그인 상태여도 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
       _pendingPage = '';
       _authCallback = () => doDeleteProject(p.id);
-      _openAuthModal('프로젝트를 완전 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
+      _openAuthModal('프로젝트를 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
     }
 
     function doDeleteProject(id) {
@@ -4485,7 +4574,7 @@
       client.from('wbs_gen_projects').delete().eq('id', id).then(({ error }) => {
         if (error) { showToast('삭제 오류: ' + error.message, 'err'); return; }
         purgeProjectCache(id);   // 브라우저 캐시까지 정리(2단계 캐시 무효화)
-        showToast('프로젝트가 완전히 삭제되었습니다.', '');
+        showToast('프로젝트가 삭제되었습니다.', '');
         if (_currentProject && _currentProject.id === id) {
           // 삭제한 프로젝트의 데이터가 화면에 남지 않도록 비우고, 팝업은 열어 둬 다른 프로젝트를 고르게 함(DF-007)
           _currentProject = null;
@@ -4503,7 +4592,7 @@
       });
     }
 
-    // 완전 삭제한 프로젝트의 IndexedDB 캐시(분석 결과·구성원)를 함께 지움 — 되살아나 보이는 것을 막음(2단계 캐시 무효화)
+    // 삭제한 프로젝트의 IndexedDB 캐시(분석 결과·구성원)를 함께 지움 — 되살아나 보이는 것을 막음(2단계 캐시 무효화)
     function purgeProjectCache(projectId) {
       genDbGetAll().then(all => {
         all.filter(r => r.project_id === projectId).forEach(r => genDbDelete(r.id).catch(() => {}));

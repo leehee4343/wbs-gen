@@ -745,7 +745,8 @@ select.form-control,
 .proj-filter-tabs { display: flex; gap: 8px; margin: 14px 0 12px; }
 .filter-row .proj-filter-tabs { margin: 0; }
 .proj-filter-tab.active { background: var(--primary-light); color: var(--primary-blue); border-color: var(--primary-line); }
-.proj-card.is-inactive { background: var(--bg-hover); }
+/* 프로젝트 추가·수정은 화면 안 인라인 패널(모달 아님) — 디자인 가이드 6.2.1·E9: 정보 입력·수정은 현재 화면의 작업영역에서 처리하고,
+   선택·검색·확인처럼 그 자리에서 끝나는 짧은 동작만 레이어 팝업으로 둔다(2026-12-31, 구성원 관리의 인라인 패널과 동일 패턴으로 통일) */
 .proj-add-form {
   display: none;
   flex-direction: column;
@@ -757,27 +758,17 @@ select.form-control,
 }
 .proj-add-form.open { display: flex; }
 .proj-add-form h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
-.proj-form-grid { display: grid; grid-template-columns: 1fr; gap: 16px 20px; }
+.proj-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
 .pf-group { display: flex; flex-direction: column; gap: 6px; }
 .proj-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.proj-list { display: flex; flex-direction: column; gap: 8px; }
-.proj-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
-  background: #fff;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-.proj-card:hover { border-color: var(--primary-line); box-shadow: var(--shadow-sm); }
-.proj-card.current-proj { border-color: var(--primary-blue); background: #fff; }
-.proj-card-info { flex: 1; min-width: 0; }
-.proj-card-name { font-size: 14px; font-weight: 700; color: var(--text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj-card-desc, .proj-card-dates { margin-top: 2px; font-size: 13px; color: var(--text-muted); }
-.proj-card-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.proj-card-actions .btn-row + .btn-row { margin-left: 0; }
+/* 프로젝트 수정 화면 안의 상태 표시·전환(활성화/비활성화는 목록이 아닌 여기서 처리, 2026-12-31) */
+.proj-form-status { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+.proj-form-status[hidden] { display: none; }
+/* 프로젝트 목록 표의 "관리" 칸 — 수정·삭제만 제공(프로젝트 선택은 상단 "프로젝트 전환"에서, 2026-12-31) */
+.proj-table-actions { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.proj-table-actions .btn-row + .btn-row { margin-left: 0; }
+tr.current-proj-row td { background: var(--primary-light); }
+tr.current-proj-row:hover td { background: var(--primary-light); }
 .proj-empty { padding: 36px 0; text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
 .proj-empty.is-error { color: var(--danger-text); }
 
@@ -1316,7 +1307,7 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
   .nav-label, .nav-count { display: none !important; }
   .main-content { padding: 16px 16px 32px; }
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .member-form-grid, .ejs-fields { grid-template-columns: 1fr; }
+  .member-form-grid, .ejs-fields, .proj-form-grid { grid-template-columns: 1fr; }
   .col-span-2 { grid-column: auto; }
   .mail-row { grid-template-columns: 1fr; gap: 6px; }
   .breadcrumb { display: none; }
@@ -1477,6 +1468,8 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .sortable-th.sorted-desc::after { content: '\25BC'; color: var(--primary-blue); }
 /* 등록(작성) 버튼을 목록 카드 우측 하단에 배치(참고 이미지 구조, 2026-12-28) — 화면 전체가 아니라 카드 안쪽 기준으로 고정해 내용이 적어도 카드 바로 아래 붙음 */
 .post-table-card { position: relative; padding-bottom: 72px; }
+/* 결과 수가 적거나 들쭉날쭉한 목록 카드에 플로팅 등록 버튼(.btn-fab)을 둘 때 공통으로 쓰는 카드 — 프로젝트 관리·구성원 관리(2026-12-31) */
+.card-with-fab { position: relative; padding-bottom: 72px; }
 .btn-fab { position: absolute; right: var(--content-card-padding); bottom: var(--content-card-padding); z-index: 5; box-shadow: var(--shadow-md); }
 
 .post-detail-title { font-size: 18px; font-weight: 700; color: var(--text-title); word-break: keep-all; }
