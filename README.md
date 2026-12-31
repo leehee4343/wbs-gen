@@ -59,11 +59,12 @@
 node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs tests/integration.test.mjs
 ```
 
-배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
+<!-- PE-017: 삭제된 app.js 실행·미완료 단계라는 과거 설명을 최종 모듈 구조로 정정. -->
+배포할 때는 `index.html`, `js/main.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`, `config/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
 
-현재 레지스트리는 18개 화면을 유지합니다. 일정 6개와 관리 4개(프로젝트 관리·구성원 관리·WBS 업데이트·일정 관련 메일보내기)는 분리한 HTML과 컨트롤러를 사용합니다. 프로젝트 전환·메일 기준일·메일 미리보기 팝업 3개도 분리했습니다. main은 고정 등록한 10개 화면과 3개 팝업을 검증·삽입한 뒤 app.js를 한 번 실행하며, 초기 실패 시 “다시 시도” 버튼을 제공합니다.
+현재 18개 화면과 5개 팝업은 모두 정적 HTML과 기능 컨트롤러로 분리되어 있습니다. main과 application이 준비·조립하며, 삭제된 `app.js`를 실행하거나 기존 함수·상태를 운영 전역에 연결하지 않습니다. 초기 준비 실패 시 “다시 시도” 버튼을 제공합니다.
 
-공통 `js/core/screen-controller.js`의 mount·update·unmount와 AbortSignal로 화면별 이벤트를 등록·해제합니다. 관리 기능은 요청 문맥과 지연 포커스·연결 확인 타이머·진행 중 파일 읽기를 정리하고 늦은 응답을 무시합니다. 메일 편집기는 한 개를 유지하고 이탈 시 비활성화·복귀 시 활성화하여 초안을 보존합니다. WBS 필터·펼침 상태도 재진입 시 유지합니다. 요구사항·게시판 화면 이전과 임시 어댑터 제거는 후속 단계입니다.
+공통 `js/core/screen-controller.js`와 AbortSignal로 화면별 이벤트를 등록·해제합니다. 기능별 요청·타이머·파일 읽기와 편집기·첨부 수명은 각 기능 모듈이 관리하고, 앱 종료 시 공통 이벤트와 진행 요청도 정리합니다.
 
 로컬에서도 같은 방식으로 실제 발송을 시험할 수 있습니다. `config/emailjs.config.js` 또는 메일 메뉴의 브라우저 설정에 세 식별자를 입력하고, EmailJS의 허용 도메인에 `http://localhost`를 추가한 뒤 로컬 서버 주소로 접속하세요. `file://` 주소는 EmailJS의 도메인 제한에 걸릴 수 있어 권장하지 않습니다.
 
