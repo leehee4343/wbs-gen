@@ -1,0 +1,20 @@
+<div id="reqUploadErrorOverlay" class="modal-backdrop" data-feature-backdrop="closeReqUploadErrorModal" role="dialog" aria-modal="true" aria-labelledby="reqUploadErrorTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-header">
+            <h2 class="modal-title" id="reqUploadErrorTitle">업로드 오류</h2>
+            <button class="modal-close" type="button" data-feature-action="closeReqUploadErrorModal" aria-label="닫기">&times;</button>
+          </div>
+          <div class="modal-body">
+            <p id="reqUploadErrorSummary" class="form-hint"></p>
+            <div class="table-wrap">
+              <table class="data-table" id="reqUploadErrorTable">
+                <thead><tr><th>행</th><th>고유번호</th><th>열</th><th>사유</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" type="button" data-feature-action="closeReqUploadErrorModal">확인</button>
+          </div>
+        </div>
+      </div>

@@ -1,4 +1,4 @@
-// COR-003 6단계: 업무·서비스·상태와 일정/관리 화면을 조립하고 정적 자원을 준비합니다.
+// COR-003 7단계: 전체18화면·팝업5개를 조립하고 정적 자원을 준비합니다.
 import * as date from './domain/date.js';
 import * as schedule from './domain/schedule.js';
 import * as wbsParser from './domain/wbs-parser.js';
@@ -10,6 +10,8 @@ import { bindLegacyState } from './core/legacy-state.js';
 import { createRuntime } from './core/runtime.js';
 import { createScheduleFeature, SCHEDULE_VIEWS } from './features/schedule/controller.js';
 import { createManagementFeature, MANAGEMENT_VIEWS, MANAGEMENT_FRAGMENTS } from './features/management/controller.js';
+import { createRequirementsFeature, REQUIREMENTS_VIEWS, REQUIREMENTS_FRAGMENTS } from './features/requirements/controller.js';
+import { createPostsFeature, POSTS_VIEWS } from './features/posts/controller.js';
 import { createSupabaseService } from './services/supabase-client.js';
 import { createIndexedDbService } from './services/indexed-db.js';
 import { createAnalysesService } from './services/analyses.js';
@@ -42,7 +44,7 @@ const services = {
 window.WbsState = state;
 window.WbsServices = Object.freeze(services);
 bindLegacyState(window, state, supabase);
-let scheduleFeature, managementFeature;
+let scheduleFeature, managementFeature, requirementsFeature, postsFeature;
 const pages = Object.fromEntries(Object.entries(SCHEDULE_VIEWS).map(([pageId, name]) => [pageId, {
   templateUrl: new URL('../views/schedule/' + name + '.html', import.meta.url).href,
   createController: () => scheduleFeature.createController(pageId)
@@ -53,6 +55,16 @@ for (const [pageId, name] of Object.entries(MANAGEMENT_VIEWS)) pages[pageId] = {
 };
 const fragments = Object.entries(MANAGEMENT_FRAGMENTS).map(([pageId, name]) => ({ pageId,
   templateUrl: new URL('../views/management/' + name + '.html', import.meta.url).href }));
+for (const [pageId, name] of Object.entries(REQUIREMENTS_VIEWS)) pages[pageId] = {
+  templateUrl: new URL('../views/requirements/' + name + '.html', import.meta.url).href,
+  createController: () => requirementsFeature.createController(pageId)
+};
+for (const [pageId, name] of Object.entries(POSTS_VIEWS)) pages[pageId] = {
+  templateUrl: new URL('../views/posts/' + name + '.html', import.meta.url).href,
+  createController: () => postsFeature.createController(pageId)
+};
+for (const [pageId, name] of Object.entries(REQUIREMENTS_FRAGMENTS)) fragments.push({ pageId,
+  templateUrl: new URL('../views/requirements/' + name + '.html', import.meta.url).href });
 window.WbsRuntime = createRuntime({ document, window, state, services, pages, fragments });
 // 기존 실행기의 최초 경로 관찰만 보존합니다. 실제 소유자는 router입니다.
 Object.defineProperty(window, '_startRoutePending', { configurable: true,
@@ -123,6 +135,28 @@ function startApplication() {
       updateUrlParam: (...args) => window.updateUrlParam(...args),
       mailDefaults: () => window.getMailDefaults()
     } });
+    const contentActions = {
+      applyLinkItemParam: (...args) => window.applyLinkItemParam(...args),
+      blockIfInactive: (...args) => window.blockIfInactive(...args),
+      confirmDialog: (...args) => window.confirmDialog(...args),
+      esc: (...args) => window.esc(...args),
+      fmt: (...args) => window.fmt(...args),
+      fmtSavedAt: (...args) => window.fmtSavedAt(...args),
+      getSupabaseClient: (...args) => window.getSupabaseClient(...args),
+      listOffset: (...args) => window.listOffset(...args),
+      listState: (...args) => window.listState(...args),
+      printPage: (...args) => window.printPage(...args),
+      renderListControls: (...args) => window.renderListControls(...args),
+      requireAuth: (...args) => window.requireAuth(...args),
+      resetListPage: (...args) => window.resetListPage(...args),
+      setModalOpen: (...args) => window.setModalOpen(...args),
+      showToast: (...args) => window.showToast(...args),
+      updateShareLinkParams: (...args) => window.updateShareLinkParams(...args)
+    };
+    if (!requirementsFeature) requirementsFeature = createRequirementsFeature({ document, window, state, services, domain: window.WbsDomain, ui: window.WbsRuntime, actions: contentActions });
+    if (!postsFeature) postsFeature = createPostsFeature({ document, window, state, services, domain: window.WbsDomain, ui: window.WbsRuntime, actions: contentActions });
+    window.WbsRequirements = requirementsFeature; window.WbsPosts = postsFeature;
+    requirementsFeature.bindLegacy(window); postsFeature.bindLegacy(window);
     window.WbsManagement = managementFeature;
     window.WbsSchedule = scheduleFeature; // 8단계까지 기존 호출만 연결합니다.
     return new Promise((resolve, reject) => {

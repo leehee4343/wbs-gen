@@ -10,7 +10,7 @@
 - 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
 - 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증과 의존성 조립 관리
 - 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
-- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 나머지 요구사항·게시판 8개 화면은 `js/app.js`에서 순차 이전합니다.
+- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 요구사항 2개 화면은 `views/requirements/`와 `js/features/requirements/`, 주간보고서·회의록 6개 화면은 `views/posts/`와 `js/features/posts/`로 분리했습니다. 총 18개 화면과 5개 팝업을 검증한 뒤 앱을 실행합니다.
 - 스타일: `css/style.css`가 `css/common/` 5개와 `css/features/` 2개를 기존 선언 순서로 불러옵니다.
 - 공통 표시 함수: `js/ui/format.js`. 이전 중에는 `app.js`의 임시 어댑터가 기존 호출을 연결합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`
@@ -56,7 +56,7 @@
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs
 ```
 
 배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
@@ -72,3 +72,5 @@ node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs te
 - GitHub Pages는 정적 호스팅입니다. 프로젝트, 구성원, 분석 결과, 업로드한 엑셀은 Supabase에 저장되어 어느 브라우저에서나 같은 내용을 봅니다. 브라우저의 IndexedDB(WbsGenDB)에는 불러온 결과의 임시 복사본과 Supabase 저장 실패 시의 예비 저장본만 남습니다.
 - EmailJS 공개 식별자는 클라이언트에 노출됩니다. EmailJS 쪽에서 도메인 제한, 발송 한도 및 스팸 방지 옵션을 설정하세요.
 - 관리자 메뉴 비밀번호는 현재 클라이언트 코드 기반의 간단한 화면 보호입니다. 실제 권한 관리는 서버 인증이 필요합니다.
+
+요구사항·게시판의 DOM 조회와 이벤트 위임은 `js/ui/feature-dom.js`, 요청·화면 수명은 `js/core/feature-lifetime.js`를 사용합니다. 첨부파일은 게시판별 임시 소유권을 추적하고, 화면 이탈 후 늦게 끝난 업로드를 정리합니다. 기존 `app.js` 호출 연결은 통합 정리 단계에서 제거합니다.

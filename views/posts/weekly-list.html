@@ -1,0 +1,56 @@
+<section class="page" id="p-weekly">
+        <div class="page-header">
+          <h1 class="page-title">주간보고서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">주간보고서</li>
+          </ol>
+        </div>
+
+        <div class="card search-filter-card">
+          <div class="filter-row">
+            <span class="filter-row-label">조회기간(등록일)</span>
+            <input type="date" id="postWeeklyDateFrom" aria-label="주간보고서 조회 시작일">
+            <span class="filter-range-sep">~</span>
+            <input type="date" id="postWeeklyDateTo" aria-label="주간보고서 조회 종료일">
+            <div class="quick-range-group" id="postWeeklyQuickRange">
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="day" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;day&quot;]">하루 전</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="week" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;week&quot;]">1주일</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="month" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;month&quot;]">1개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="3month" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;3month&quot;]">3개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="6month" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;6month&quot;]">6개월</button>
+              <button class="btn btn-secondary btn-quick-range" type="button" data-range="year" data-feature-action="onPostQuickRange" data-feature-args="[&quot;weekly&quot;,&quot;year&quot;]">1년</button>
+            </div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">키워드 검색</span>
+            <select id="postWeeklySearchField" aria-label="주간보고서 검색 구분">
+              <option value="all">제목+내용</option>
+              <option value="title">제목</option>
+            </select>
+            <input type="text" id="postWeeklySearchKeyword" placeholder="검색어를 입력하세요." aria-label="주간보고서 검색어" data-feature-enter="onPostSearchClick" data-feature-args="[&quot;weekly&quot;]">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search post-toolbar-actions" type="button" data-feature-action="onPostSearchClick" data-feature-args="[&quot;weekly&quot;]">검색</button>
+            <button class="btn btn-secondary" type="button" data-feature-action="onPostResetClick" data-feature-args="[&quot;weekly&quot;]">초기화</button>
+          </div>
+        </div>
+        <div class="card post-table-card">
+          <div class="table-wrap">
+            <table class="data-table post-table">
+              <thead><tr>
+                <th style="width:60px">No</th>
+                <th class="sortable-th" id="postWeeklySort-title" data-feature-action="onPostSortClick" data-feature-args="[&quot;weekly&quot;,&quot;title&quot;]">제목</th>
+                <th style="width:100px">첨부파일</th>
+                <th class="sortable-th" style="width:130px" id="postWeeklySort-created_at" data-feature-action="onPostSortClick" data-feature-args="[&quot;weekly&quot;,&quot;created_at&quot;]">등록일</th>
+                <th class="sortable-th" style="width:90px" id="postWeeklySort-views" data-feature-action="onPostSortClick" data-feature-args="[&quot;weekly&quot;,&quot;views&quot;]">조회수</th>
+              </tr></thead>
+              <tbody id="postWeeklyTableBody"></tbody>
+            </table>
+          </div>
+          <button class="btn btn-critical-primary btn-fab admin-only" type="button" data-feature-action="onClickPostAdd" data-feature-args="[&quot;weekly&quot;]" data-feature-auth="주간보고서 작성은 관리자 확인 후 이용할 수 있습니다.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            작성
+          </button>
+        </div>
+      </section>

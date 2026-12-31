@@ -1,0 +1,44 @@
+<section class="page" id="p-req-table">
+        <div class="page-header">
+          <h1 class="page-title">요구사항 명세서</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">요구사항 명세서</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">표 보기</li>
+          </ol>
+        </div>
+        <div class="detail-tabs-bar">
+          <div class="detail-tab-group" role="tablist" aria-label="요구사항 보기 방식">
+            <a href="#requirements-table" class="detail-tab-btn active" role="tab" aria-selected="true">표 보기(엑셀 양식)</a>
+            <a href="#requirements" class="detail-tab-btn" role="tab" aria-selected="false">카드 보기</a>
+          </div>
+        </div>
+        <div class="card search-filter-card" id="reqTableSearchCard">
+          <div class="filter-row" id="reqTableFilterRow">
+            <span class="filter-row-label">분류</span>
+            <select id="reqTableFilterCategory" aria-label="요구사항 분류">
+              <option value="">전체 분류</option>
+            </select>
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="reqTableSearchKeyword" placeholder="고유번호·명칭·내용 검색" aria-label="요구사항 검색" data-feature-enter="onReqTableSearchClick">
+          </div>
+          <div class="filter-action-row" id="reqTableFilterActionRow">
+            <button class="btn btn-search" type="button" data-feature-action="onReqTableSearchClick">검색</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header req-toolbar">
+            <div class="req-action-row">
+              <span class="req-count-summary" id="reqTableCountSummary"></span>
+              <div class="req-excel-actions">
+                <button class="btn btn-secondary admin-only" type="button" data-feature-action="downloadReqTemplate" data-feature-auth="양식 다운로드는 관리자 확인 후 이용할 수 있습니다."><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>양식 다운로드</button>
+                <!-- 카드 보기에만 있던 업로드 버튼 누락(DF-043) -->
+                <button class="btn btn-secondary admin-only" type="button" data-feature-action="onClickReqUpload" data-feature-auth="엑셀 업로드는 관리자 확인 후 이용할 수 있습니다.">엑셀 업로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadAll" data-feature-action="downloadReqAll" data-feature-auth="전체 다운로드는 관리자 확인 후 이용할 수 있습니다."><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>전체 다운로드</button>
+                <button class="btn btn-secondary admin-only" type="button" id="reqTableBtnDownloadSearch" data-feature-action="downloadReqSearch" data-feature-auth="검색 결과 다운로드는 관리자 확인 후 이용할 수 있습니다."><svg class="icon-excel" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9.5 13l5 5M14.5 13l-5 5" /></svg>검색 결과 다운로드</button>
+              </div>
+            </div>
+          </div>
+          <div class="data-grid" id="reqTableWrap"></div>
+        </div>
+      </section>
