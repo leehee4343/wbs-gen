@@ -1,12 +1,12 @@
 // COR-003: 등록된 정적 화면만 확보합니다. 기존 화면은 재생성하지 않습니다.
-export function createViewLoader({ document, registry, host, fetchText }) {
+export function createViewLoader({ document, registry, host, fetchText, rootClass = 'page', slotAttribute = 'data-page-slot' }) {
   const entries = new Map(registry.map(entry => [entry.pageId, entry]));
   const pending = new Map();
   function validateExisting() {
     for (const entry of registry) {
       const matches = document.querySelectorAll('[id="' + entry.pageId + '"]');
       if (matches.length === 0 && entry.templateUrl) continue;
-      if (matches.length !== 1 || !matches[0].classList.contains('page')) {
+      if (matches.length !== 1 || !matches[0].classList.contains(rootClass)) {
         throw new Error('화면 ID 불일치: ' + entry.pageId);
       }
     }
@@ -24,7 +24,7 @@ export function createViewLoader({ document, registry, host, fetchText }) {
       const template = document.createElement('template');
       template.innerHTML = html;
       const roots = template.content.children;
-      if (roots.length !== 1 || roots[0].id !== pageId || !roots[0].classList.contains('page') ||
+      if (roots.length !== 1 || roots[0].id !== pageId || !roots[0].classList.contains(rootClass) ||
           template.content.querySelector('script') ||
           [...template.content.querySelectorAll('*')].some(el => [...el.attributes].some(a => /^on/i.test(a.name)))) {
         throw new Error('화면 템플릿 형식 불일치: ' + pageId);
@@ -34,7 +34,7 @@ export function createViewLoader({ document, registry, host, fetchText }) {
       if (new Set(ids).size !== ids.length || ids.some(id => document.getElementById(id))) {
         throw new Error('화면 템플릿 ID 중복: ' + pageId);
       }
-      const slot = host.querySelector?.('template[data-page-slot="' + pageId + '"]');
+      const slot = host.querySelector?.('template[' + slotAttribute + '="' + pageId + '"]');
       if (slot) slot.replaceWith(root); else host.appendChild(root);
       return root;
     }).finally(() => pending.delete(pageId));

@@ -1,0 +1,46 @@
+// COR-003 6단계: 관리 화면·공통 팝업을 조립합니다.
+import { createScreenController } from '../../core/screen-controller.js';
+import { bindManagementEvents } from './dom.js';
+import { createProjectsScreen } from './projects.js';
+import { createMembersScreen } from './members.js';
+import { createUploadScreen } from './upload.js';
+import { createMailScreen } from './mail.js';
+
+export const MANAGEMENT_VIEWS = Object.freeze({ 'p-projects': 'projects', 'p-members': 'members', 'p-upload': 'upload', 'p-mail': 'mail' });
+export const MANAGEMENT_FRAGMENTS = Object.freeze({ projSwitchOverlay: 'project-switch', mailBaselineOverlay: 'mail-baseline', mailPreviewOverlay: 'mail-preview' });
+
+export function createManagementFeature({ document, window, state, services, domain, ui, actions }) {
+  const ports = { browserDocument: document, window, state, services, domain, ui, actions };
+  const projects = createProjectsScreen(ports), members = createMembersScreen(ports);
+  const upload = createUploadScreen(ports), mail = createMailScreen(ports);
+  const controllers = {
+    'p-projects': createScreenController({ render: projects.renderProjectsPage, bind: projects.bind, leave: projects.leave }),
+    'p-members': createScreenController({ render: () => { members.resetMemberFilter(); return members.renderMembersPage(); }, bind: members.bind, leave: members.leave }),
+    'p-upload': createScreenController({ render: () => { upload.updateSupabaseStatus(); return upload.renderUploadHistory(); }, bind: upload.bind, leave: upload.leave }),
+    'p-mail': createScreenController({ render: mail.renderMailPage, bind: mail.bind, leave: mail.leave })
+  };
+  let dialogs = null;
+  function init() {
+    if (dialogs) return;
+    dialogs = new AbortController();
+    const signal = dialogs.signal;
+    bindManagementEvents({ roots: [document.getElementById('projSwitchOverlay')], handlers: { ...projects, selectProject: actions.selectProject }, signal });
+    bindManagementEvents({ roots: [document.getElementById('mailBaselineOverlay'), document.getElementById('mailPreviewOverlay')], handlers: mail, signal });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (document.getElementById('mailPreviewOverlay').classList.contains('open')) mail.closeMailPreviewModal();
+      else if (document.getElementById('mailBaselineOverlay').classList.contains('open')) mail.closeMailBaselineModal();
+      else if (document.getElementById('projSwitchOverlay').classList.contains('open')) projects.closeProjSwitchModal();
+    }, { signal });
+  }
+  function dispose() {
+    dialogs?.abort(); dialogs = null;
+    Object.values(controllers).forEach(controller => controller.unmount());
+    projects.closeProjSwitchModal(); mail.closeMailBaselineModal(); mail.closeMailPreviewModal();
+  }
+  function createController(pageId) { return controllers[pageId]; }
+  function toggleSettingsPanel(panelId) {
+    return (panelId === 'sbPanel' ? upload : mail).toggleSettingsPanel(panelId);
+  }
+  return { projects, members, upload, mail, init, dispose, createController, toggleSettingsPanel };
+}

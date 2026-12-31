@@ -10,7 +10,7 @@
 - 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기존 화면은 임시 어댑터로 연결
 - 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증과 의존성 조립 관리
 - 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
-- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 나머지 화면은 `js/app.js`에서 순차 이전합니다.
+- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 나머지 요구사항·게시판 8개 화면은 `js/app.js`에서 순차 이전합니다.
 - 스타일: `css/style.css`가 `css/common/` 5개와 `css/features/` 2개를 기존 선언 순서로 불러옵니다.
 - 공통 표시 함수: `js/ui/format.js`. 이전 중에는 `app.js`의 임시 어댑터가 기존 호출을 연결합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`
@@ -56,12 +56,14 @@
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs
 ```
 
 배포할 때는 `index.html`, `js/main.js`, `js/app.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
 
-현재 레지스트리는 18개 화면을 유지하며, 일정 화면 6개(대시보드·금주 한 일·차주 할 일·지연 업무·WBS 전체 일정·분석 결과 조회)는 분리한 HTML과 컨트롤러를 사용합니다. main은 고정 등록한 6개 템플릿을 모두 검증·삽입한 뒤 app.js를 한 번 실행합니다. 초기 로드 실패 시 “다시 시도” 버튼으로 재시도할 수 있습니다. 컨트롤러는 mount·update·unmount와 AbortSignal을 이용해 화면 이탈 시 이벤트와 늦은 응답을 정리합니다. WBS 필터·펼침 상태는 재진입 시 유지합니다. 관리·요구사항·게시판 화면 이전과 임시 어댑터 제거는 후속 단계입니다.
+현재 레지스트리는 18개 화면을 유지합니다. 일정 6개와 관리 4개(프로젝트 관리·구성원 관리·WBS 업데이트·일정 관련 메일보내기)는 분리한 HTML과 컨트롤러를 사용합니다. 프로젝트 전환·메일 기준일·메일 미리보기 팝업 3개도 분리했습니다. main은 고정 등록한 10개 화면과 3개 팝업을 검증·삽입한 뒤 app.js를 한 번 실행하며, 초기 실패 시 “다시 시도” 버튼을 제공합니다.
+
+공통 `js/core/screen-controller.js`의 mount·update·unmount와 AbortSignal로 화면별 이벤트를 등록·해제합니다. 관리 기능은 요청 문맥과 지연 포커스·연결 확인 타이머·진행 중 파일 읽기를 정리하고 늦은 응답을 무시합니다. 메일 편집기는 한 개를 유지하고 이탈 시 비활성화·복귀 시 활성화하여 초안을 보존합니다. WBS 필터·펼침 상태도 재진입 시 유지합니다. 요구사항·게시판 화면 이전과 임시 어댑터 제거는 후속 단계입니다.
 
 로컬에서도 같은 방식으로 실제 발송을 시험할 수 있습니다. `config/emailjs.config.js` 또는 메일 메뉴의 브라우저 설정에 세 식별자를 입력하고, EmailJS의 허용 도메인에 `http://localhost`를 추가한 뒤 로컬 서버 주소로 접속하세요. `file://` 주소는 EmailJS의 도메인 제한에 걸릴 수 있어 권장하지 않습니다.
 

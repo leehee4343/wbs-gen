@@ -1,0 +1,26 @@
+<div id="mailBaselineOverlay" class="modal-backdrop" data-management-backdrop="closeMailBaselineModal" role="dialog" aria-modal="true" aria-labelledby="mailBaselineTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mailBaselineTitle">기준일별 메일 제목/내용 불러오기</h2>
+        <button class="modal-close" type="button" data-management-action="closeMailBaselineModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>기준일</th>
+                <th>파일명</th>
+                <th>TASK (건)</th>
+                <th>선택</th>
+              </tr>
+            </thead>
+            <tbody id="mailBaselineBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" data-management-action="closeMailBaselineModal">닫기</button>
+      </div>
+    </div>
+  </div>

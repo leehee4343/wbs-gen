@@ -1,0 +1,101 @@
+<section class="page" id="p-upload">
+        <div class="page-header">
+          <h1 class="page-title">WBS 업데이트</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">관리자 전용 서비스</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">WBS 업데이트</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">엑셀 업로드</h2>
+          </div>
+
+          <div class="notice-box info" role="note">
+            <span class="notice-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3Z" /><path d="M16 9a4 4 0 0 1 0 6" /><path d="M19 6a8 8 0 0 1 0 12" /></svg>
+            </span>
+            <div class="notice-body">
+              <p class="notice-lead">매주 최신 상세일정계획 WBS 엑셀을 업로드하면 자동으로 다시 분석합니다.</p>
+              <p>시트의 단계 · 활동 · TASK · 가중치 · 진척율 · 진행상태 · 계획 시작·완료 · 실제 완료 컬럼을 읽어 대시보드, 금주·차주 업무, 지연 업무, 공정율을 계산합니다.</p>
+              <p class="notice-note">최종 저장하면 현재 선택한 프로젝트의 클라우드(Supabase)에 저장되며, 연결되지 않은 경우 이 브라우저에만 저장됩니다.</p>
+            </div>
+          </div>
+
+          <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="WBS 엑셀 파일 선택">
+            <input type="file" id="fileInput" accept=".xlsx,.xls">
+            <span class="uz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-5 5M12 4l5 5" /><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" /></svg></span>
+            <div class="uz-title">WBS 엑셀 파일을 클릭하여 선택하거나 끌어다 놓아 주세요</div>
+            <div class="uz-sub">상세일정계획_WBS_*.xlsx · "WBS(계획)" 시트의 TASK·일정·진척율 구조를 그대로 인식합니다</div>
+          </div>
+
+          <div class="upload-status" id="uploadStatus" role="status"></div>
+
+          <div class="save-bar notice-box" id="saveBar">
+            <span class="notice-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
+            </span>
+            <div class="notice-body">
+              <p class="notice-lead" id="saveBarTitle">분석 결과를 최종 저장합니다</p>
+              <p id="saveBarSub">파일명과 분석 스냅샷이 보관됩니다</p>
+            </div>
+            <button class="btn btn-critical-primary" type="button" id="btnSaveFinal">최종 저장</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>적용 시각</th>
+                  <th>파일명</th>
+                  <th>인식 TASK (건)</th>
+                  <th>상태</th>
+                  <th>관리</th>
+                </tr>
+              </thead>
+              <tbody id="uploadHistoryBody">
+                <tr><td colspan="5" class="table-empty">업로드한 이력이 없습니다.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Supabase 클라우드 연동 -->
+        <div class="ejs-panel panel-card" id="sbPanel">
+          <div class="ejs-panel-hd" data-management-action="toggleSettingsPanel" data-management-args="[&quot;sbPanel&quot;]" role="button" tabindex="0" aria-controls="sbPanelBody" aria-expanded="false"
+               data-management-keyboard="true">
+            <span class="ejs-panel-hd-left">Supabase 클라우드 연동</span>
+            <span class="ejs-panel-hd-right">
+              <span class="ejs-status-badge warn" id="supabaseStatusBadge">연동 안 됨</span>
+              <svg class="ejs-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </span>
+          </div>
+          <div class="ejs-panel-body" id="sbPanelBody">
+            <div class="notice-box info" role="note">
+              <span class="notice-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
+              </span>
+              <div class="notice-body">
+                <p>공용 데이터베이스(Supabase)를 연동하면 다른 브라우저나 기기에서도 URL 공유(<code>?id=숫자</code>)로 WBS 분석 데이터를 함께 조회할 수 있습니다.</p>
+                <p class="notice-note">배포 설정(<code>config/supabase.config.js</code>)이 있으면 자동으로 연동되며, 여기에서 입력한 값은 이 브라우저에만 저장되고 배포 설정보다 우선 적용됩니다.</p>
+              </div>
+            </div>
+            <div class="ejs-fields cols-1">
+              <div class="ejs-field">
+                <label for="sbUrl">Supabase Project API URL</label>
+                <input type="text" id="sbUrl" placeholder="https://xyz.supabase.co">
+              </div>
+              <div class="ejs-field">
+                <label for="sbKey">Supabase Project API Anon Key</label>
+                <input type="text" id="sbKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+              </div>
+            </div>
+            <div class="ejs-field-actions">
+              <button class="btn btn-secondary" type="button" id="btnSbClear">초기화</button>
+              <button class="btn btn-critical-primary" type="button" id="btnSbSave">저장</button>
+            </div>
+          </div>
+        </div>
+      </section>

@@ -1,0 +1,100 @@
+<section class="page" id="p-projects">
+        <div class="page-header">
+          <h1 class="page-title">프로젝트 관리</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">관리자 전용 서비스</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">프로젝트 관리</li>
+          </ol>
+        </div>
+        <div class="card search-filter-card" id="projSearchCard">
+          <div class="filter-row">
+            <span class="filter-row-label">상태</span>
+            <div class="proj-filter-tabs" role="tablist" aria-label="프로젝트 상태 필터">
+              <button type="button" class="btn btn-secondary proj-filter-tab active" data-status="active" data-management-action="setProjStatusFilter" data-management-args="[&quot;active&quot;]" role="tab" aria-selected="true">활성 프로젝트</button>
+              <button type="button" class="btn btn-secondary proj-filter-tab" data-status="inactive" data-management-action="setProjStatusFilter" data-management-args="[&quot;inactive&quot;]" role="tab" aria-selected="false">비활성 프로젝트</button>
+              <button type="button" class="btn btn-secondary proj-filter-tab" data-status="all" data-management-action="setProjStatusFilter" data-management-args="[&quot;all&quot;]" role="tab" aria-selected="false">전체</button>
+            </div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">수행연도</span>
+            <select id="projSearchYear" aria-label="프로젝트 수행연도 검색">
+              <option value="">전체</option>
+            </select>
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">기간</span>
+            <input type="date" id="projSearchDateFrom" aria-label="프로젝트 기간 검색 시작일">
+            <span class="filter-range-sep">~</span>
+            <input type="date" id="projSearchDateTo" aria-label="프로젝트 기간 검색 종료일">
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="projSearchKeyword" placeholder="프로젝트명 검색" aria-label="프로젝트 검색" data-management-enter="onProjSearchClick">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search" type="button" data-management-action="onProjSearchClick">검색</button>
+            <button class="btn btn-secondary" type="button" data-management-action="onProjResetClick">초기화</button>
+          </div>
+        </div>
+        <div class="card card-with-fab">
+          <div class="card-header">
+            <h2 class="card-title">프로젝트 목록</h2>
+          </div>
+
+          <div class="proj-add-form" id="projAddForm">
+            <h4 id="projAddFormTitle">새 프로젝트 추가</h4>
+            <input type="hidden" id="pfEditId">
+            <div class="proj-form-grid">
+              <div class="pf-group col-full">
+                <label for="pfName">프로젝트명<span class="required">*</span></label>
+                <input type="text" id="pfName" placeholder="예) PMS·SRM 재구축 용역" data-management-enter="saveProjForm">
+              </div>
+              <div class="pf-group">
+                <label for="pfYear">수행연도 <span class="optional">(선택)</span></label>
+                <input type="number" id="pfYear" inputmode="numeric" placeholder="예) 2026" min="2000" max="2099" step="1">
+              </div>
+              <div class="pf-group">
+                <label for="pfStartDate">시작일 <span class="optional">(선택)</span></label>
+                <input type="date" id="pfStartDate">
+              </div>
+              <div class="pf-group">
+                <label for="pfEndDate">종료일 <span class="optional">(선택)</span></label>
+                <input type="date" id="pfEndDate">
+              </div>
+            </div>
+            <div class="proj-form-status" id="pfStatusRow" hidden>
+              <span class="filter-row-label">상태</span>
+              <span class="badge-success" id="pfStatusBadge">활성</span>
+              <button class="btn btn-secondary" type="button" id="pfToggleStatusBtn" data-management-action="onProjFormToggleStatus">비활성화</button>
+            </div>
+            <div class="proj-form-actions">
+              <button class="btn btn-critical-primary" type="button" data-management-action="saveProjForm">저장</button>
+              <button class="btn btn-secondary" type="button" data-management-action="closeProjAddForm">취소</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-num">번호</th>
+                  <th>프로젝트명</th>
+                  <th style="width:90px">연도</th>
+                  <th style="width:200px">기간</th>
+                  <th style="width:110px">상태</th>
+                  <th class="col-actions" style="width:180px">관리</th>
+                </tr>
+              </thead>
+              <tbody id="projTableBody">
+                <tr><td colspan="6" class="table-empty">프로젝트가 없습니다.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <button class="btn btn-critical-primary btn-fab" type="button" data-management-action="openProjAddForm" data-management-args="[null]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            새 프로젝트 추가
+          </button>
+        </div>
+      </section>

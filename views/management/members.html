@@ -1,0 +1,97 @@
+<section class="page" id="p-members">
+        <div class="page-header">
+          <h1 class="page-title">구성원 관리</h1>
+          <ol class="breadcrumb" aria-label="현재 위치">
+            <li class="breadcrumb-item">홈</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item">관리자 전용 서비스</li><li class="breadcrumb-separator" aria-hidden="true">&gt;</li>
+            <li class="breadcrumb-item current" aria-current="page">구성원 관리</li>
+          </ol>
+        </div>
+        <div class="card search-filter-card" id="memberSearchCard">
+          <div class="filter-row">
+            <span class="filter-row-label">프로젝트</span>
+            <select id="memberFilterProject" aria-label="프로젝트"></select>
+          </div>
+          <div class="filter-row">
+            <span class="filter-row-label">검색어</span>
+            <input type="text" id="memberFilterKeyword" placeholder="프로젝트, 이름, 역할, 직책, 이메일, 연락처 검색" aria-label="구성원 검색" data-management-enter="onMemberSearchClick">
+          </div>
+          <div class="filter-action-row">
+            <button class="btn btn-search" type="button" data-management-action="onMemberSearchClick">검색</button>
+            <button class="btn btn-secondary" type="button" data-management-action="onMemberResetClick">초기화</button>
+          </div>
+        </div>
+        <div class="card card-with-fab">
+          <div class="card-header">
+            <h2 class="card-title">프로젝트 구성원</h2>
+            <div class="card-meta">
+              <span class="member-toolbar-left">총 <strong id="memberCountLabel">0</strong>명</span>
+            </div>
+          </div>
+
+          <!-- 추가/수정 폼 -->
+          <div class="member-form-panel" id="memberFormPanel">
+            <h4 id="memberFormTitle">구성원 추가</h4>
+            <input type="hidden" id="mfEditId">
+            <input type="hidden" id="mfCreatedAt">
+            <div class="member-form-grid">
+              <div class="mf-group col-full" id="mfImportGroup">
+                <label for="mfImport">기존 구성원 불러오기</label>
+                <select id="mfImport" data-management-change="applyMemberImport">
+                  <option value="">다른 프로젝트의 구성원 선택</option>
+                </select>
+              </div>
+              <div class="mf-group">
+                <label for="mfName">이름<span class="required">*</span></label>
+                <input type="text" id="mfName" placeholder="홍길동">
+              </div>
+              <div class="mf-group">
+                <label for="mfTitle">직책<span class="required">*</span></label>
+                <input type="text" id="mfTitle" placeholder="예) 부장, 차장, 과장">
+              </div>
+              <div class="mf-group">
+                <label for="mfRole">역할<span class="required">*</span></label>
+                <input type="text" id="mfRole" placeholder="예) PM, PL, 개발, 설계">
+              </div>
+              <div class="mf-group">
+                <label for="mfPhone">연락처<span class="required">*</span></label>
+                <input type="tel" id="mfPhone" inputmode="numeric" placeholder="숫자만 입력 (예: 01012345678)" data-management-format="formatMobile">
+              </div>
+              <div class="mf-group col-full">
+                <label for="mfEmail">이메일<span class="required">*</span></label>
+                <input type="email" id="mfEmail" placeholder="example@company.com">
+              </div>
+            </div>
+            <div class="member-form-actions">
+              <button class="btn btn-critical-primary" type="button" data-management-action="saveMember">저장</button>
+              <button class="btn btn-secondary" type="button" data-management-action="closeMemberForm">취소</button>
+            </div>
+          </div>
+
+          <!-- 목록 -->
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-num">번호</th>
+                  <th>프로젝트</th>
+                  <th>이름</th>
+                  <th>역할</th>
+                  <th>직책</th>
+                  <th>이메일</th>
+                  <th>연락처</th>
+                  <th class="col-actions">관리</th>
+                </tr>
+              </thead>
+              <tbody id="memberTableBody">
+                <tr><td colspan="8" class="table-empty">등록된 구성원이 없습니다. 구성원 추가 버튼을 눌러 등록해 주세요.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <button class="btn btn-critical-primary btn-fab" type="button" data-management-action="toggleMemberForm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+            구성원 추가
+          </button>
+        </div>
+      </section>

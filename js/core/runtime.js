@@ -9,7 +9,7 @@ import { createPrintUi } from '../ui/print.js';
 import { createToastUi } from '../ui/toast.js';
 import { createShellUi } from '../ui/shell.js';
 
-export function createRuntime({ document, window, state, services, pages = {} }) {
+export function createRuntime({ document, window, state, services, pages = {}, fragments = [] }) {
   const dialogs = createDialogsUi({ document });
   const toast = createToastUi({ document });
   const pagination = createPaginationUi({ document });
@@ -25,6 +25,9 @@ export function createRuntime({ document, window, state, services, pages = {} })
   const registry = createPageRegistry(controllers, pages);
   const loader = createViewLoader({ document, registry, host: document.querySelector('main'),
     fetchText: url => window.fetch(url).then(response => { if (!response.ok) throw new Error('화면 로드 실패'); return response.text(); }) });
+  const fragmentLoader = createViewLoader({ document, registry: fragments, host: document.body,
+    rootClass: 'modal-backdrop', slotAttribute: 'data-fragment-slot',
+    fetchText: url => window.fetch(url).then(response => { if (!response.ok) throw new Error('팝업 로드 실패'); return response.text(); }) });
   const router = createRouter({ registry, loader, window,
     activate(entry, root) {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -44,7 +47,9 @@ export function createRuntime({ document, window, state, services, pages = {} })
   function configure(next) { ports = next; }
   async function prepare() {
     loader.validateExisting();
-    await Promise.all(registry.filter(entry => entry.templateUrl).map(entry => loader.ensure(entry.pageId)));
+    fragmentLoader.validateExisting();
+    await Promise.all([...registry.filter(entry => entry.templateUrl).map(entry => loader.ensure(entry.pageId)),
+      ...fragments.map(entry => fragmentLoader.ensure(entry.pageId))]);
   }
   function init() {
     if (events) return;
@@ -91,5 +96,5 @@ export function createRuntime({ document, window, state, services, pages = {} })
   }
   function dispose() { events?.abort(); events = null; router.dispose(); pagination.dispose(); auth.dispose(); }
   return { configure, prepare, init, dispose, router, auth, dialogs, toast, pagination, print, shell, registry, loader,
-    routes: PAGE_ROUTES, aliases: NAV_ALIAS, protectedPages: PROTECTED_PAGES };
+    fragmentLoader, routes: PAGE_ROUTES, aliases: NAV_ALIAS, protectedPages: PROTECTED_PAGES };
 }

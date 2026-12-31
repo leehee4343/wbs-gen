@@ -300,458 +300,105 @@
     }
 
     /* ===================== 일정 관련 메일보내기 ===================== */
-    const _mailTo = new Set();
-    const _mailCc = new Set();
-    let mailEditor = null;
 
-    function ensureMailEditor() {
-      if (mailEditor) return mailEditor;
-      const editorEl = document.getElementById('mailBody');
-      if (!editorEl || !window.Quill) return null;
-      mailEditor = new Quill(editorEl, {
-        theme: 'snow',
-        placeholder: '메일 내용을 입력해 주세요',
-        modules: {
-          toolbar: [
-            [{ header: [1, 2, 3, false] }],
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ color: [] }, { background: [] }],
-            [{ list: 'ordered' }, { list: 'bullet' }],
-            [{ align: [] }],
-            ['link', 'clean']
-          ]
-        }
-      });
-      return mailEditor;
-    }
+
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function ensureMailEditor(...args) { return WbsManagement.mail.ensureMailEditor(...args); }
 
     // 금주/차주/지연 보고 텍스트([금주 한 일]/[차주 할 일]/[지연 업무] 3구역)를 메일용 HTML 표로 변환합니다.
     // 패턴이 안 맞으면 null을 돌려주며, 그 경우 getMailBody()는 일반 메일처럼 편집한 본문을 그대로 보냅니다.
-    function renderWeeklyMailHtml(text) {
-      const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const toDotDate = value => String(value ?? '').replace(/(\d{4})-(\d{2})-(\d{2})/g, '$1.$2.$3');   // 표 안 날짜만 화면 규칙(YYYY.MM.DD)로
-      const safeText = value => escape(value).replace(/(https:\/\/[a-z0-9.-]+\/[a-z0-9_/?#.%=&;~-]+)/gi, m => `<a style="color:#1d4ed8;word-break:break-all" href="${m}">${m}</a>`);
-      const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').map(line => line.trim());
-      const sections = [];
-      const intro = [], footer = [];
-      let section = null, closing = false;
-      const header = /^(?:[123]\.\s*)?\[(금주 한 일|차주 할 일|지연 업무)\]\s*(.*)$/;
-      for (const line of lines) {
-        const match = line.match(header);
-        if (match) {
-          section = { name: match[1], range: match[2], rows: [], count: 0 };
-          sections.push(section);
-          closing = false;
-          continue;
-        }
-        if (!section) { intro.push(line); continue; }
-        if (/^(항상 감사드립니다\.?|감사합니다\.?)$/.test(line) && section.name === '지연 업무') closing = true;
-        if (closing) { footer.push(line); continue; }
-        if (!line) continue;
-        if (/^▣\s+/.test(line)) { section.rows.push({ kind: 'phase', value: line.replace(/^▣\s+/, '') }); continue; }
-        if (/^◆\s+/.test(line)) { section.rows.push({ kind: 'activity', value: line.replace(/^◆\s+/, '') }); continue; }
-        const task = line.match(/^(\d+)\.\s*\[([^\]]+)\]\s*(.*)\s*\|\s*(.*)$/);
-        if (task) {
-          let title = task[3].trim();
-          const progress = title.match(/\s*\(계획\s+(-?\d+(?:\.\d+)?)%\)(?:\s*\/\s*실적\s+(-?\d+(?:\.\d+)?)%)?\s*$/);
-          const actualOnly = !progress && title.match(/\s*\/\s*실적\s+(-?\d+(?:\.\d+)?)%\s*$/);
-          if (progress) title = title.slice(0, progress.index);
-          if (actualOnly) title = title.slice(0, actualOnly.index);
-          section.rows.push({ kind: 'task', number: task[1], status: task[2], title, plan: progress?.[1], actual: progress?.[2] ?? actualOnly?.[1], dates: task[4] });
-          section.count++;
-        } else { section.rows.push({ kind: 'note', value: line }); }
-      }
-      if (sections.length !== 3 || sections.map(s => s.name).join('|') !== '금주 한 일|차주 할 일|지연 업무') return null;
-
-      const border = 'border:1px solid #dbe4ef;';
-      const cell = border + 'padding:7px;vertical-align:top;';
-      const tableStart = '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.55;table-layout:fixed">';
-      const p = line => line ? `<p style="margin:0 0 9px;line-height:1.65">${safeText(line).replace('차주 수요일까지', '<strong style="color:#173b65">차주 수요일까지</strong>')}</p>` : '';
-      const colorFor = (status, delay) => delay || /지연|미달/.test(status) ? ['#fff1f2', '#9f1239'] : status === '완료' ? ['#eaf5ee', '#166534'] : status === '예정' ? ['#f1f5f9', '#475569'] : ['#eaf2ff', '#1d4ed8'];
-      const pct = value => value == null ? '<span style="color:#64748b">–</span>' : escape(value) + '%';
-
-      const instructions = [], opening = [];
-      let dashboard = null, contact = null;
-      for (const line of intro) {
-        if (/^-{5,}$/.test(line)) continue;
-        const item = line.match(/^([1-5])\.\s*([^:]+?)\s*:\s*(.*)$/);
-        if (item) { instructions.push(item); continue; }
-        const dash = line.match(/^현재의 공정률\s*:\s*(https:\/\/leehee4343\.github\.io\/wbs-gen\/\?id=[a-zA-Z0-9_%.-]+#dashboard)$/);
-        if (dash) { dashboard = dash[1]; continue; }
-        const addr = line.match(/^메일 주소\s*:\s*(.*?)\s+([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})$/);
-        if (addr) { contact = { name: addr[1], email: addr[2] }; continue; }
-        opening.push(line);
-      }
-
-      let html = '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:1170px;margin:0 auto;font-family:Arial,Malgun Gothic,Apple SD Gothic Neo,sans-serif;color:#1e293b;background:#ffffff;font-size:14px;line-height:1.6"><tr><td style="padding:12px 8px">';
-      html += '<div style="background:#173b65;color:#ffffff;padding:20px 18px"><div style="font-size:12px;color:#d4e4f5;letter-spacing:1px">WBS · WEEKLY REPORT</div><div style="font-size:23px;font-weight:bold;line-height:1.35;margin-top:4px">주간업무 보고 요청</div></div>';
-      html += '<div style="padding:18px 0 6px">' + opening.map(p).join('') + '</div>';
-      if (instructions.length) {
-        html += '<h2 style="font-size:16px;color:#173b65;margin:22px 0 8px">주간보고 작성 항목</h2>' + tableStart + '<tr><th width="32%" scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">항목</th><th scope="col" style="' + cell + 'background:#e9f0f8;text-align:left">작성 내용</th></tr>';
-        for (const item of instructions) html += `<tr><td style="${cell}font-weight:bold;background:#f8fafc">${escape(item[1])}. ${escape(item[2])}</td><td style="${cell}">${safeText(item[3])}</td></tr>`;
-        html += '</table>';
-      }
-      if (contact || dashboard) {
-        html += '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f6fb;border:1px solid #dbe4ef;margin:8px 0 14px"><tr><td style="padding:12px;font-size:13px;line-height:1.6">';
-        if (dashboard) html += `<a href="${escape(dashboard)}" style="display:inline-block;background:#24568e;color:#ffffff;padding:8px 12px;text-decoration:none;font-weight:bold;margin-top:5px">공정률 대시보드 확인 →</a>`;
-        html += '</td></tr></table>';
-      }
-      html += '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;margin:12px 0;border-collapse:collapse"><tr>' + sections.map(s => `<td width="33%" align="center" style="${border}padding:9px 3px;background:${s.name === '지연 업무' ? '#fff1f2' : '#f4f7fb'};color:${s.name === '지연 업무' ? '#9f1239' : '#173b65'}"><span style="font-size:12px">${escape(s.name)}</span><br><strong style="font-size:22px">${s.count}</strong>건</td>`).join('') + '</tr></table>';
-      for (const [i, s] of sections.entries()) {
-        const delay = s.name === '지연 업무';
-        html += `<h2 style="font-size:17px;color:${delay ? '#9f1239' : '#173b65'};margin:25px 0 6px;border-bottom:2px solid ${delay ? '#be3455' : '#24568e'};padding-bottom:6px">${i + 1}. ${escape(s.name)} <span style="font-size:13px;font-weight:normal">(${s.count}건)</span></h2><p style="font-size:12px;color:#52657a;margin:0 0 9px">${escape(toDotDate(s.range))}</p>`;
-        if (!s.count && s.rows.every(r => r.kind === 'note')) { html += s.rows.map(r => p(r.value)).join(''); continue; }
-        html += tableStart + `<tr><th scope="col" width="37%" style="${cell}background:#e9f0f8;text-align:left">업무 / 일정</th><th scope="col" width="19%" style="${cell}background:#e9f0f8;text-align:center">기간</th><th scope="col" width="12%" style="${cell}background:#e9f0f8;text-align:center">계획</th><th scope="col" width="12%" style="${cell}background:#e9f0f8;text-align:center">실적</th><th scope="col" width="20%" style="${cell}background:#e9f0f8;text-align:center">상태</th></tr>`;
-        for (const r of s.rows) {
-          if (r.kind === 'phase') html += `<tr><td colspan="5" style="${cell}background:#dbe7f5;color:#173b65;font-weight:bold">${escape(r.value)}</td></tr>`;
-          else if (r.kind === 'activity') html += `<tr><td colspan="5" style="${cell}background:#f1f5f9;color:#334155;font-weight:bold">· ${escape(r.value)}</td></tr>`;
-          else if (r.kind === 'note') html += `<tr><td colspan="5" style="${cell}">${safeText(r.value)}</td></tr>`;
-          else {
-            const [, fg] = colorFor(r.status, delay);
-            const dates = escape(toDotDate(r.dates));
-            html += `<tr><td style="${cell}word-break:break-word">${escape(r.number)}. ${safeText(r.title)}</td><td align="center" style="${cell}font-size:12px;color:#52657a;white-space:nowrap">${r.dates ? dates : '<span style="color:#94a3b8">–</span>'}</td><td align="center" style="${cell}">${pct(r.plan)}</td><td align="center" style="${cell}font-weight:bold">${pct(r.actual)}</td><td align="center" style="${cell}color:${fg};font-weight:bold;word-break:break-word">${escape(r.status)}</td></tr>`;
-          }
-        }
-        html += '</table>';
-      }
-      html += '<p style="margin:15px 0 8px;font-size:12px;color:#64748b">– : 원문에 표시되지 않은 진도율입니다. 지연 건수는 금주 업무와 중복될 수 있습니다.</p>';
-      html += footer.map(p).join('') + '</td></tr></table>';
-      return html;
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderWeeklyMailHtml(...args) { return WbsManagement.mail.renderWeeklyMailHtml(...args); }
 
     // 메일 미리보기 — 실제 발송 본문(HTML)과 같은 내용을 기존 모달 틀로 표시(가이드 5.8 모달 규격 재사용)
-    function previewMailBody() {
-      const body = getMailBody();
-      if (!body.text) { showToast('내용을 입력하세요.', 'err'); return; }
-      document.getElementById('mailPreviewFrame').srcdoc =
-        '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:8px">' + body.html + '</body></html>';
-      setModalOpen(document.getElementById('mailPreviewOverlay'), true);
-    }
-    function closeMailPreviewModal() {
-      setModalOpen(document.getElementById('mailPreviewOverlay'), false);
-    }
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && document.getElementById('mailPreviewOverlay').classList.contains('open')) closeMailPreviewModal();
-    });
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function previewMailBody(...args) { return WbsManagement.mail.previewMailBody(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function closeMailPreviewModal(...args) { return WbsManagement.mail.closeMailPreviewModal(...args); }
 
-    function getMailBody() {
-      const editor = ensureMailEditor();
-      if (!editor) return { text: '', html: '' };
-      const text = editor.getText().trim();
-      const reportHtml = renderWeeklyMailHtml(text);
-      if (reportHtml) return { text, html: reportHtml };
-      // 메일 클라이언트가 에디터의 CSS를 불러오지 않아도 굵은 글씨를 표시합니다.
-      const emailBody = editor.root.cloneNode(true);
-      emailBody.querySelectorAll('strong, b').forEach(el => { el.style.fontWeight = 'bold'; });
-      return { text, html: emailBody.innerHTML };
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function getMailBody(...args) { return WbsManagement.mail.getMailBody(...args); }
 
-    function focusMailEditor() {
-      const editor = ensureMailEditor();
-      if (editor) editor.focus();
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function focusMailEditor(...args) { return WbsManagement.mail.focusMailEditor(...args); }
 
     /* 기준일별 메일 제목/내용 불러오기 팝업 — 최신 기준일 순, 목록 공통 페이징 */
-    let _mailBaselineEntries = [];
 
-    function openMailBaselineModal() {
-      getCombinedHistoryList().then(all => {
-        // 업로드된 파일 1개당 1개의 기준일만 표시 (fileName 기준 최신 저장본)
-        const byFile = new Map();
-        [...all]
-          .sort((a, b) => (a.savedAt || '').localeCompare(b.savedAt || ''))
-          .forEach(r => byFile.set(r.fileName, r));
-        const records = [...byFile.values()]
-          .sort((a, b) => b.wbsDate.localeCompare(a.wbsDate) || (b.savedAt || '').localeCompare(a.savedAt || ''));
-        // 최종 저장 전인 현재 분석도 메일에 쓸 수 있게 맨 위에 표시
-        if (CURRENT_SOURCE_NAME && WBS_DATA.length && !byFile.has(CURRENT_SOURCE_NAME)) {
-          records.unshift({ id: 'current', wbsDate: fmt(TODAY), fileName: CURRENT_SOURCE_NAME, summary: { total: WBS_DATA.length }, unsaved: true });
-        }
-        _mailBaselineEntries = records;
-        resetListPage('mailBaseline');
-        renderMailBaselineList();
-        setModalOpen(document.getElementById('mailBaselineOverlay'), true);
-      }).catch(err => showToast('기준일 목록 조회 오류: ' + err.message, 'err'));
-    }
 
-    function closeMailBaselineModal() {
-      setModalOpen(document.getElementById('mailBaselineOverlay'), false);
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function openMailBaselineModal(...args) { return WbsManagement.mail.openMailBaselineModal(...args); }
 
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && document.getElementById('mailBaselineOverlay').classList.contains('open')) closeMailBaselineModal();
-    });
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function closeMailBaselineModal(...args) { return WbsManagement.mail.closeMailBaselineModal(...args); }
 
-    function renderMailBaselineList() {
-      const tbody = document.getElementById('mailBaselineBody');
-      renderListControls('mailBaseline', tbody.closest('.table-wrap'), _mailBaselineEntries.length, renderMailBaselineList);
-      const rows = listSlice('mailBaseline', _mailBaselineEntries);
-      tbody.innerHTML = rows.length
-        ? rows.map(r => `<tr>
-            <td class="cell-nowrap">${fmtDot(r.wbsDate)}${r.unsaved ? ' <span class="badge-warning">저장 전</span>' : ''}</td>
-            <td>${esc(r.fileName)}</td>
-            <td>${r.summary?.total ?? '-'}</td>
-            <td><button type="button" class="btn btn-secondary btn-row" onclick="fillMailBodyFromBaseline('${r.id}')">선택</button></td>
-          </tr>`).join('')
-        : '<tr><td colspan="4" class="table-empty">저장된 분석 결과가 없습니다.</td></tr>';
-    }
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderMailBaselineList(...args) { return WbsManagement.mail.renderMailBaselineList(...args); }
 
     // GenDB 우선, 없으면 Supabase에서 tasks 포함 전체 레코드 fetch
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
-    function fetchFullRecord(id) { return WbsServices.analyses.fetchFullRecord(id); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function fetchFullRecord(...args) { return WbsManagement.mail.fetchFullRecord(...args); }
 
     // 메일 제목·인사말에 쓰는 담당자 정보 — 한 곳에서 바꾸도록 모음(IR-09)
     const MAIL_OWNER = { name: '이희성', title: '이사', email: 'leehee4343@gmail.com' };
     const MAIL_DEFAULT_SUBJECT = `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다. (차주 주간보고서 작성요청의 건)`;
+    // COR-003 6단계: 기존 담당자 설정은 유지하며 기능 모듈에는 읽기 포트로 전달합니다.
+    function getMailDefaults() { return { owner: MAIL_OWNER, subject: MAIL_DEFAULT_SUBJECT }; }
     // 기준일별 불러오기로 본문을 채울 때 쓰는 인사말·작성 안내 + 공정률 대시보드 링크.
     // bodyText(buildNextWeekText 결과)의 [금주 한 일]/[차주 할 일]/[지연 업무] 머리글은 굵게, "※ 기준일:" 줄은 제외하고 뒤에 이어붙입니다.
     // analysisId가 있으면(클라우드 저장본) 대시보드 공유 링크를 안내문에 넣습니다 — 공유 안 되는 로컬 전용 결과는 null(IR-14와 같은 규칙).
-    function setMailBodyWithNotice(editor, bodyText, analysisId, toastMsg) {
-      const dashboardUrl = analysisId
-        ? `https://leehee4343.github.io/wbs-gen/?id=${encodeURIComponent(analysisId)}#dashboard`
-        : '저장 후 공유 링크를 확인해 주세요.';
-      const ops = [
-        { insert: `안녕하세요. ${MAIL_OWNER.name} ${MAIL_OWNER.title}입니다.\n금주 한 일과 차주 할일, 그리고 지연 업무에 대해서 안내드립니다.\n\n` },
-        { insert: '매주 금요일 진행 현황과 차주 일정을 공유드립니다.', attributes: { bold: true } },
-        { insert: `\n각 파트(PM/기획, 개발, UI/UX)는 아래 일정을 확인한 후 차주 수요일까지 주간보고 내용을 메일(${MAIL_OWNER.email})로 제출해 주시기 바랍니다.\n\n` },
-        { insert: `메일 주소 : ${MAIL_OWNER.name} ${MAIL_OWNER.email}`, attributes: { bold: true } },
-        { insert: '\n' },
-        { insert: '현재의 공정률 : ', attributes: { bold: true } },
-        { insert: dashboardUrl, attributes: analysisId ? { bold: true, link: dashboardUrl } : { bold: true } },
-        {
-          insert: '\n\n' + '-'.repeat(95) + '\n' +
-            '1. 금주 진행 업무 : 금주(월~금) 진행한 업무 내역(자유 기재)\n' +
-            '2. 차주 진행 업무 : 차주(월~금)에 진행할 업무 내역(자유 기재)\n' +
-            '3. 일정계획의 업무별 진도율 : 비율로 표시(예 : 시스템인프라 분석(80%))\n' +
-            '4. 지연 업무 및 사유 : 일정계획 대비 달성하지 못한 업무 목록 나열 + 캐치업 방안\n' +
-            '5. 요청 및 이슈사항 : 주관기관 담당자에게 보고해야 할 요청 및 이슈사항(자유 기재)\n' +
-            '-'.repeat(95) + '\n\n'
-        }
-      ];
-      bodyText.split('\n').forEach(line => {
-        const heading = line.match(/^\[(금주 한 일|차주 할 일|지연 업무)\]/);
-        if (heading) {
-          const number = { '금주 한 일': 1, '차주 할 일': 2, '지연 업무': 3 }[heading[1]];
-          ops.push({ insert: `${number}. ${line}`, attributes: { bold: true } });
-          ops.push({ insert: '\n' });
-        } else if (!line.startsWith('※ 기준일:')) {
-          ops.push({ insert: line + '\n' });
-        }
-      });
-      ops.push({ insert: '\n항상 감사드립니다.\n' });
-      editor.setContents({ ops });
-      document.getElementById('mailSubject').value = MAIL_DEFAULT_SUBJECT;
-      closeMailBaselineModal();
-      showToast(toastMsg, 'ok');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function setMailBodyWithNotice(...args) { return WbsManagement.mail.setMailBodyWithNotice(...args); }
 
-    function fillMailBodyFromBaseline(value) {
-      const editor = ensureMailEditor();
-      if (!editor) { showToast('본문 에디터를 불러오지 못했습니다. 네트워크 연결을 확인하세요.', 'err'); return; }
-      if (value === 'current') {
-        // includeEmpty=true: 업무가 없어도 [금주 한 일]/[차주 할 일]/[지연 업무] 3구역을 항상 채워 메일 표 변환이 되게 함(화면 날짜 규칙 YYYY.MM.DD, DF-030)
-        const text = buildNextWeekText(WBS_DATA, TODAY, CURRENT_SOURCE_NAME, true);
-        setMailBodyWithNotice(editor, text, null, `기준일 ${fmtDot(TODAY)}의 업무 텍스트를 본문에 넣었습니다.`);
-        return;
-      }
-      fetchFullRecord(Number(value)).then(record => {
-        if (!record) { showToast('선택한 분석 결과를 찾을 수 없습니다.', 'err'); return; }
-        const baseline = startOfDay(parseDate(record.wbsDate));
-        const text = buildNextWeekText(record.tasks, baseline, record.fileName, true);
-        // 브라우저에만 저장된 결과는 공유 링크를 만들지 않음(IR-14와 같은 규칙) — 대시보드 링크도 넣지 않음
-        setMailBodyWithNotice(editor, text, record.localOnly ? null : record.id, `기준일 ${fmtDot(record.wbsDate)}의 업무 텍스트를 본문에 넣었습니다.`);
-      }).catch(err => showToast('분석 결과 불러오기 오류: ' + err.message, 'err'));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function fillMailBodyFromBaseline(...args) { return WbsManagement.mail.fillMailBodyFromBaseline(...args); }
 
-    function renderMailPage() {
-      ensureMailEditor();
-      renderEjsStatus();
-      const subjectEl = document.getElementById('mailSubject');
-      if (subjectEl && !subjectEl.value) {
-        subjectEl.value = MAIL_DEFAULT_SUBJECT;
-      }
-      mdbGetAll().then(members => {
-        _mailTo.clear();
-        _mailCc.clear();
-        const toWrap = document.getElementById('mailToChips');
-        const ccWrap = document.getElementById('mailCcChips');
-        if (!toWrap || !ccWrap) return;
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderMailPage(...args) { return WbsManagement.mail.renderMailPage(...args); }
 
-        // 보내는 사람은 renderEjsStatus가 실제 전송값(발신 표시명·회신 이메일)으로 표시 — 구성원 이메일로 덮어쓰지 않음(IR-09)
-
-        if (members.length === 0) {
-          // href가 있어야 Tab으로 이동·Enter로 실행 가능(IR-13)
-          const msg = `<span class="mail-chip-empty">등록된 구성원이 없습니다. <a href="#p-members" onclick="navigateTo('p-members'); return false;">구성원 관리</a>에서 먼저 추가하세요.</span>`;
-          toWrap.innerHTML = msg;
-          ccWrap.innerHTML = msg;
-          return;
-        }
-
-        const chipHtml = (m, area) =>
-          `<button type="button" class="mail-chip" id="${area}-${m.id}" aria-pressed="false" onclick="toggleMailChip(${m.id},'${area}')">
-            ${esc(m.name)} <span class="mail-chip-sub">${esc(m.role)}</span>
-          </button>`;
-        toWrap.innerHTML = members.map(m => chipHtml(m, 'to')).join('');
-        ccWrap.innerHTML = members.map(m => chipHtml(m, 'cc')).join('');
-      });
-    }
-
-    function toggleMailChip(id, area) {
-      const set = area === 'to' ? _mailTo : _mailCc;
-      const el = document.getElementById(`${area}-${id}`);
-      if (!el) return;
-      if (set.has(id)) { set.delete(id); el.classList.remove('selected'); }
-      else             { set.add(id);    el.classList.add('selected'); }
-      el.setAttribute('aria-pressed', String(set.has(id)));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function toggleMailChip(...args) { return WbsManagement.mail.toggleMailChip(...args); }
 
     /* --- EmailJS 설정 관리 --- */
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
-    function getEjsConfig() { return WbsServices.email.getEjsConfig(); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function getEjsConfig(...args) { return WbsManagement.mail.getEjsConfig(...args); }
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
-    function isEjsConfigured() { return WbsServices.email.isEjsConfigured(); }
-    function isValidEmail(value) { return WbsDomain.validation.isValidEmail(value); }
-    function saveEjsConfig() {
-      const pub = document.getElementById('ejsPublicKey').value.trim();
-      const svc = document.getElementById('ejsServiceId').value.trim();
-      const tpl = document.getElementById('ejsTemplateId').value.trim();
-      const fromName = document.getElementById('ejsFromName').value.trim();
-      const replyTo = document.getElementById('ejsReplyTo').value.trim();
-      if (!pub || !svc || !tpl) { showToast('Public Key, Service ID, Template ID를 모두 입력하세요.', 'err'); return; }
-      if (replyTo && !isValidEmail(replyTo)) { showToast('회신 이메일 형식을 확인하세요.', 'err'); document.getElementById('ejsReplyTo').focus(); return; }
-      WbsServices.email.saveBrowserConfig({ publicKey: pub, serviceId: svc, templateId: tpl, fromName, replyTo });
-      renderEjsStatus();
-      document.getElementById('ejsPanel').classList.remove('open');
-      document.querySelector('#ejsPanel .ejs-panel-hd').setAttribute('aria-expanded', 'false');
-      showToast('EmailJS 설정이 저장되었습니다.', 'ok');
-    }
-    async function clearEjsConfig() {
-      if (!(await confirmDialog('EmailJS 설정을 초기화하시겠습니까?', { title: '설정 초기화', okLabel: '초기화' }))) return;
-      WbsServices.email.clearBrowserConfig();
-      document.getElementById('ejsPublicKey').value  = '';
-      document.getElementById('ejsServiceId').value  = '';
-      document.getElementById('ejsTemplateId').value = '';
-      document.getElementById('ejsFromName').value   = '';
-      document.getElementById('ejsReplyTo').value    = '';
-      renderEjsStatus();
-      showToast('설정이 초기화되었습니다.', '');
-    }
-    function renderEjsStatus() {
-      const ok = isEjsConfigured();
-      const badge = document.getElementById('ejsStatusBadge');
-      const note  = document.getElementById('mailSendModeNote');
-      if (badge) {
-        badge.className = 'ejs-status-badge ' + (ok ? 'ok' : 'warn');
-        const cfg = getEjsConfig();
-        badge.textContent = ok
-          ? (cfg.source === 'deployment' ? '배포 설정 완료 — EmailJS 직접 발송' : '브라우저 설정 완료 — EmailJS 직접 발송')
-          : '미설정 — 메일 앱으로 대체 발송';
-      }
-      // 배포 설정이 있으면 이 브라우저에 저장한 값은 쓰이지 않음을 패널 안에 안내(IR-06)
-      const srcNote = document.getElementById('ejsSourceNote');
-      if (srcNote) {
-        srcNote.textContent = getEjsConfig().source === 'deployment'
-          ? '현재 배포 설정(config/emailjs.config.js)이 적용 중입니다. 이 브라우저에 저장한 값은 배포 설정이 없을 때만 쓰입니다.'
-          : '현재 이 브라우저에 저장한 설정이 적용 중입니다.';
-      }
-      if (note) {
-        note.textContent = ok
-          ? '※ 표와 색상 등 HTML 서식을 발송하려면 EmailJS 템플릿 본문에 {{{message_html}}}을 사용해야 합니다.'
-          : '※ 기본 메일 앱으로 평문이 전달되어 굵은 글씨·표 서식은 유지되지 않습니다.';
-      }
-      const cfg = getEjsConfig();
-      document.getElementById('ejsPublicKey').value  = cfg.publicKey;
-      document.getElementById('ejsServiceId').value  = cfg.serviceId;
-      document.getElementById('ejsTemplateId').value = cfg.templateId;
-      document.getElementById('ejsFromName').value   = cfg.fromName;
-      document.getElementById('ejsReplyTo').value    = cfg.replyTo;
-      const fromName = document.getElementById('mailFromName');
-      const fromAddr = document.getElementById('mailFromAddr');
-      if (fromName) { fromName.textContent = cfg.fromName; fromName.hidden = !cfg.fromName; }
-      if (fromAddr) fromAddr.textContent = cfg.replyTo || '회신 이메일 미설정';
-    }
-    function toggleSettingsPanel(panelId) {
-      const panel = document.getElementById(panelId);
-      const open = panel.classList.toggle('open');
-      // 화면낭독기에 펼침/접힘 상태 전달(IR-13)
-      panel.querySelector('.ejs-panel-hd').setAttribute('aria-expanded', String(open));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function isEjsConfigured(...args) { return WbsManagement.mail.isEjsConfigured(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function isValidEmail(...args) { return WbsManagement.mail.isValidEmail(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function saveEjsConfig(...args) { return WbsManagement.mail.saveEjsConfig(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function clearEjsConfig(...args) { return WbsManagement.mail.clearEjsConfig(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderEjsStatus(...args) { return WbsManagement.mail.renderEjsStatus(...args); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function toggleSettingsPanel(...args) { return WbsManagement.toggleSettingsPanel(...args); }
 
     /* --- 메일 발송 --- */
-    function sendMail() {
-      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 메일을 보낼 수 없습니다.')) return;
-      if (_mailTo.size === 0) { showToast('받는 사람을 선택하세요.', 'err'); return; }
-      const subject = document.getElementById('mailSubject').value.trim();
-      const body = getMailBody();
-      if (!subject) { showToast('제목을 입력하세요.', 'err'); document.getElementById('mailSubject').focus(); return; }
-      if (!body.text) { showToast('내용을 입력하세요.', 'err'); focusMailEditor(); return; }
-
-      mdbGetAll().then(members => {
-        const toEmails = [..._mailTo].map(id => members.find(m => m.id === id)?.email).filter(Boolean);
-        const ccEmails = [..._mailCc].map(id => members.find(m => m.id === id)?.email)
-          .filter(email => email && !toEmails.includes(email));
-        if (toEmails.length === 0) { showToast('유효한 받는 사람 이메일이 없습니다.', 'err'); return; }
-        if (isEjsConfigured()) {
-          sendViaEmailJS(toEmails, ccEmails, subject, body.text, body.html);
-        } else {
-          sendViaMailto(toEmails, ccEmails, subject, body.text);
-        }
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function sendMail(...args) { return WbsManagement.mail.sendMail(...args); }
 
     // EmailJS 동적 변수 전체 용량(50KB) 제한 — 발송 전 점검용으로 분리(단위 테스트 대상)
-    function emailjsPayloadExceedsLimit(payload) { return WbsDomain.report.emailjsPayloadExceedsLimit(payload); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function emailjsPayloadExceedsLimit(...args) { return WbsManagement.mail.emailjsPayloadExceedsLimit(...args); }
 
-    function sendViaEmailJS(toEmails, ccEmails, subject, body, bodyHtml) {
-      const cfg = getEjsConfig();
-      if (!WbsServices.email.hasSdk()) {
-        showToast('EmailJS 라이브러리를 불러오지 못했습니다. 네트워크 연결을 확인하세요.', 'err');
-        return;
-      }
-      const payload = WbsServices.email.buildPayload(toEmails, ccEmails, subject, body, bodyHtml, cfg);
-      // EmailJS 동적 변수는 전체 50KB 제한이 있습니다. 넘으면 본문을 임의로 잘라 보내지 않고 안내합니다.
-      if (emailjsPayloadExceedsLimit(payload)) {
-        showToast('메일 용량이 EmailJS 제한(50KB)을 초과했습니다. 내용을 나누어 발송해 주세요.', 'err');
-        return;
-      }
-      const btn = document.querySelector('.btn-mail-send');
-      const origHTML = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg> 발송 중...';
-
-      // init/send가 동기 예외를 내도 발송 버튼이 비활성 상태로 남지 않게 Promise로 감쌉니다.
-      WbsServices.email.send(cfg, payload).then(() => {
-        showToast('메일이 성공적으로 발송되었습니다.', 'ok');
-        resetMailForm();
-      }).catch(err => {
-        showToast('발송 실패: ' + getEmailJsErrorMessage(err), 'err');
-      }).finally(() => {
-        btn.disabled = false;
-        btn.innerHTML = origHTML;
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function sendViaEmailJS(...args) { return WbsManagement.mail.sendViaEmailJS(...args); }
 
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
-    function getEmailJsErrorMessage(err) { return WbsServices.email.getEmailJsErrorMessage(err); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function getEmailJsErrorMessage(...args) { return WbsManagement.mail.getEmailJsErrorMessage(...args); }
 
-    function sendViaMailto(toEmails, ccEmails, subject, body) {
-      const a = document.createElement('a');
-      a.href = WbsServices.email.buildMailto(toEmails, ccEmails, subject, body);
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast('메일 앱을 실행합니다.', 'ok');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function sendViaMailto(...args) { return WbsManagement.mail.sendViaMailto(...args); }
 
-    function resetMailForm() {
-      _mailTo.clear();
-      _mailCc.clear();
-      document.querySelectorAll('#mailToChips .mail-chip, #mailCcChips .mail-chip')
-        .forEach(el => { el.classList.remove('selected'); el.setAttribute('aria-pressed', 'false'); });
-      document.getElementById('mailSubject').value = MAIL_DEFAULT_SUBJECT;   // 제목은 고정 문구이므로 비우지 않고 다시 채움(DF-026)
-      const editor = ensureMailEditor();
-      if (editor) editor.setText('');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function resetMailForm(...args) { return WbsManagement.mail.resetMailForm(...args); }
 
     /* ===================== 엑셀 업로드 / 파싱 ===================== */
     function excelDateToStr(v) { return WbsDomain.wbsParser.excelDateToStr(v); }
@@ -766,91 +413,22 @@
     function parseWbsWorkbook(workbook) { return getWbsParser().parseWbsWorkbook(workbook); }
 
     // WBS 업데이트 하단 목록: DB에 저장된 파일 전체 + 이번 접속의 저장 전·실패 건(DF-023)
-    const _uploadSession = [];   // 아직 DB에 없는 건만 화면에 남김(저장되면 DB 행으로 대체)
-    let uploadHistoryRenderVersion = 0;
 
-    function addUploadHistory(filename, count, ok) {
-      _uploadSession.unshift({ fileName: filename, count, ok, at: Date.now(), projectId: _currentProject?.id ?? null });
-      renderUploadHistory();
-    }
 
-    function fmtDateTime(value) { return WbsDomain.date.fmtDateTime(value); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function addUploadHistory(...args) { return WbsManagement.upload.addUploadHistory(...args); }
 
-    function uploadHistoryRow(time, fileName, count, badge, action = '-') {
-      return `<tr><td>${time}</td><td>${esc(fileName)}</td><td>${count}</td><td>${badge}</td><td>${action}</td></tr>`;
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function fmtDateTime(...args) { return WbsManagement.upload.fmtDateTime(...args); }
 
-    function renderUploadHistory() {
-      const request = WbsState.beginRequest('upload-history');
-      const version = ++uploadHistoryRenderVersion;
-      const tbody = document.getElementById('uploadHistoryBody');
-      getCombinedHistoryList().catch(err => { console.error('업로드 목록 조회 실패:', err); return []; }).then(all => {
-        if (!WbsState.isCurrent(request)) return;
-        if (version !== uploadHistoryRenderVersion) return;
-        const projectId = _currentProject?.id ?? null;
-        const isSaved = e => all.some(r => r.fileName === e.fileName && new Date(r.savedAt).getTime() >= e.at);
-        const sessionRows = _uploadSession
-          .filter(e => e.projectId === projectId && !(e.ok && isSaved(e)))
-          .map(e => uploadHistoryRow(fmtDateTime(e.at), e.fileName, e.count,
-            e.ok ? '<span class="badge-warning">저장 전</span>' : '<span class="badge-danger">실패</span>'));
-        const savedRows = [...all]
-          .sort((a, b) => (b.wbsDate || '').localeCompare(a.wbsDate || '') || (b.savedAt || '').localeCompare(a.savedAt || ''))
-          .map(r => uploadHistoryRow(fmtDateTime(r.savedAt), r.fileName, r.summary?.total ?? '-', '<span class="badge-success">저장 완료</span>',
-            `<button type="button" class="btn btn-delete btn-row" onclick="deleteAnalysis(${r.id})">삭제</button>`));
-        const rows = sessionRows.concat(savedRows);
-        const draw = () => {
-          renderListControls('uploads', tbody.closest('.table-wrap'), rows.length, draw);
-          tbody.innerHTML = rows.length ? listSlice('uploads', rows).join('') : '<tr><td colspan="5" class="table-empty">업로드한 이력이 없습니다.</td></tr>';
-        };
-        draw();
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function uploadHistoryRow(...args) { return WbsManagement.upload.uploadHistoryRow(...args); }
 
-    function handleFile(file) {
-      const request = WbsState.beginRequest('analysis-input');
-      const statusEl = document.getElementById('uploadStatus');
-      statusEl.className = 'upload-status show';
-      statusEl.textContent = `"${file.name}" 분석 중...`;
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderUploadHistory(...args) { return WbsManagement.upload.renderUploadHistory(...args); }
 
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        if (!WbsState.isCurrent(request)) return;
-        try {
-          const buffer = e.target.result;
-          const data = new Uint8Array(buffer);
-          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-          const { tasks: parsed, todayStr } = parseWbsWorkbook(workbook);
-          if (parsed.length === 0) {
-            throw new Error('인식된 TASK가 없습니다. "WBS(계획)" 시트 구조를 확인해주세요.');
-          }
-          // 파일명 앞 8자리(YYYYMMDD)를 기준일로 우선 사용, 없으면 엑셀 Today 셀, 그것도 없으면 시스템 날짜
-          const fileNameMatch = file.name.match(/^(\d{4})(\d{2})(\d{2})/);
-          const fileDateStr = fileNameMatch ? `${fileNameMatch[1]}-${fileNameMatch[2]}-${fileNameMatch[3]}` : null;
-          const resolvedDate = fileDateStr || todayStr;
-          WbsState.setAnalysis({ tasks: parsed, sourceName: file.name, fileBuffer: buffer,
-            baseline: resolvedDate ? startOfDay(parseDate(resolvedDate)) : TODAY, analysisId: null });
-          initFilters();
-          renderAll();
-          const dateNote = fileDateStr ? ` · 기준일 ${fmtDot(fileDateStr)} (파일명)` : (todayStr ? ` · 기준일 ${fmtDot(todayStr)} (엑셀 Today 셀)` : '');
-          statusEl.className = 'upload-status show ok';
-          statusEl.textContent = `"${file.name}" 적용 완료 — TASK ${parsed.length}건 인식${dateNote}`;
-          addUploadHistory(file.name, parsed.length, true);
-          showSaveBar(file.name, fmt(TODAY), parsed.length);
-          document.getElementById('fileSelect').value = '';   // 새 업로드는 아직 저장 전이므로 이전 선택 기준일을 남기지 않음(DF-032)
-        } catch (err) {
-          statusEl.className = 'upload-status show err';
-          statusEl.textContent = `파일을 분석하지 못했습니다: ${err.message}`;
-          addUploadHistory(file.name, 0, false);
-        }
-      };
-      reader.onerror = function () {
-        if (!WbsState.isCurrent(request)) return;
-        statusEl.className = 'upload-status show err';
-        statusEl.textContent = '파일을 읽는 중 오류가 발생했습니다.';
-        addUploadHistory(file.name, 0, false);
-      };
-      reader.readAsArrayBuffer(file);
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function handleFile(...args) { return WbsManagement.upload.handleFile(...args); }
 
     /* === wbs_gen_members 기반 구성원 CRUD (프로젝트 범용) === */
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
@@ -865,18 +443,15 @@
 
     // 구성원이 속한 프로젝트가 비활성 상태인지(2단계 P행: 구성원 변경은 비활성에서 관리자도 차단)
     // 상단 선택 프로젝트는 상태 전환 직후에도 항상 최신값이므로 먼저 확인하고(DF-035), 다른 프로젝트는 구성원 화면 캐시로 확인
-    function projectIsActive(projectId) {
-      if (projectId == null) return true;
-      if (_currentProject && _currentProject.id === projectId) return _currentProject.is_active !== false;
-      const p = _memberProjects.find(x => x.id === projectId);
-      return !p || p.is_active !== false;
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function projectIsActive(...args) { return WbsManagement.members.projectIsActive(...args); }
 
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
     function mdbAdd(record) { return WbsServices.members.mdbAdd(record, _currentProject?.id); }
 
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
-    function mdbPut(id, record) { return WbsServices.members.mdbPut(id, record, _memberRows.find(m => m.id === id)?.project_id ?? _currentProject?.id); }
+    // COR-003 6단계: 구성원 소속 프로젝트는 기능 모듈의 목록 상태로 확인합니다.
+    function mdbPut(...args) { return WbsManagement.members.mdbPut(...args); }
 
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
     function mdbDelete(id) { return WbsServices.members.mdbDelete(id); }
@@ -2184,60 +1759,11 @@
     /* ===================== 저장 관련 상태 ===================== */
     CURRENT_FILE_BUFFER = null;
 
-    function showSaveBar(fileName, wbsDate, taskCount) {
-      const bar = document.getElementById('saveBar');
-      document.getElementById('saveBarTitle').textContent = `"${fileName}" — ${taskCount}건 인식, 기준일 ${fmtDot(wbsDate)}`;
-      document.getElementById('saveBarSub').textContent = '분석 결과를 확인한 후 최종 저장하면 조회 메뉴에서 다시 불러올 수 있습니다.';
-      bar.classList.add('visible');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function showSaveBar(...args) { return WbsManagement.upload.showSaveBar(...args); }
 
-    async function saveCurrentAnalysis() {
-      if (!CURRENT_FILE_BUFFER) {
-        showToast('먼저 WBS 파일을 업로드하세요.', 'err'); return;
-      }
-      if (!_currentProject) {
-        showToast('프로젝트를 선택해야 클라우드에 저장됩니다. (관리자 로그인 필요)', 'err'); return;
-      }
-      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 WBS를 저장할 수 없습니다.')) return;
-      const planRate = calcPlanRate();
-      const actualRate = calcActualRate();
-      const record = {
-        savedAt: new Date().toISOString(),
-        wbsDate: fmt(TODAY),
-        fileName: CURRENT_SOURCE_NAME,
-        fileData: CURRENT_FILE_BUFFER.slice(0),
-        tasks: JSON.parse(JSON.stringify(WBS_DATA)),
-        summary: {
-          total: WBS_DATA.length,
-          done: WBS_DATA.filter(t => taskStatus(t) === 'done').length,
-          delay: WBS_DATA.filter(t => taskStatus(t) === 'delay').length,
-          inProgress: WBS_DATA.filter(t => taskStatus(t) === 'progress').length,
-          upcoming: WBS_DATA.filter(t => taskStatus(t) === 'upcoming').length,
-          planRate: +planRate.toFixed(1),
-          actualRate: +actualRate.toFixed(1)
-        }
-      };
-
-      const projectId = _currentProject.id;
-      const request = WbsState.beginRequest('analysis-save', { analysis: true, auth: true });
-      const cloudRequested = !!getSupabaseClient();
-      try {
-        const all = cloudRequested ? await WbsServices.analyses.getCombinedHistoryList(projectId) : await genDbGetAll();
-        if (!WbsState.isCurrent(request)) return;
-        const existing = all.find(r => r.fileName === record.fileName && (cloudRequested || (r.project_id ?? null) === projectId));
-        if (existing && !(await confirmDialog(`같은 파일이 이미 등록되어 있습니다.\n업데이트 됩니다. 계속 진행하시겠습니까?`, { title: '업데이트 확인', okLabel: '업데이트' }))) return;
-        if (!WbsState.isCurrent(request)) return;
-        if (cloudRequested) showToast('클라우드에 저장하는 중...', 'info');
-        const result = await WbsServices.analyses.saveFinal(record, projectId, existing ? existing.id : null, cloudRequested);
-        if (!WbsState.isCurrent(request)) return;
-        if (result.cloudError) showToast('클라우드 저장 실패 — 브라우저에만 저장됨: ' + result.cloudError.message, 'err');
-        else showToast(result.localOnly ? '이 브라우저에 저장되었습니다. (클라우드 미연동)' : '클라우드에 저장되었습니다.', 'ok');
-        updateHistoryCount(); populateFileSelect(result.id); renderHistoryPage();
-        updateUrlParam(result.localOnly ? null : result.id);
-      } catch (err) {
-        if (WbsState.isCurrent(request)) showToast('저장 오류: ' + err.message, 'err');
-      }
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function saveCurrentAnalysis(...args) { return WbsManagement.upload.saveCurrentAnalysis(...args); }
 
     /* ===================== 분석 결과 조회 페이지 ===================== */
     function updateHistoryCount() {
@@ -2256,93 +1782,11 @@
     }
 
     /* === Supabase UI Event Handlers === */
-    function updateSupabaseStatus() {
-      const config = getSupabaseConfig();
-      const badge = document.getElementById('supabaseStatusBadge');
-      const urlInput = document.getElementById('sbUrl');
-      const keyInput = document.getElementById('sbKey');
-      
-      if (urlInput) urlInput.value = config.url || '';
-      if (keyInput) keyInput.value = config.anonKey || '';
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function updateSupabaseStatus(...args) { return WbsManagement.upload.updateSupabaseStatus(...args); }
 
-      const client = getSupabaseClient();
-      if (client) {
-        // 적용 중인 설정 출처 표시 — 브라우저 저장값이 배포 설정보다 우선(IR-06)
-        const fromBrowser = WbsServices.supabase.usesBrowserConfig();
-        badge.textContent = fromBrowser ? '연동 됨 — 브라우저 설정' : '연동 됨 — 배포 설정';
-        badge.className = 'ejs-status-badge ok';
-      } else {
-        badge.textContent = '연동 안 됨';
-        badge.className = 'ejs-status-badge warn';
-      }
-    }
-
-    function initSupabaseEvents() {
-      const btnSave = document.getElementById('btnSbSave');
-      const btnClear = document.getElementById('btnSbClear');
-      
-      if (btnSave) {
-        btnSave.addEventListener('click', () => {
-          const url = document.getElementById('sbUrl').value.trim();
-          const key = document.getElementById('sbKey').value.trim();
-          
-          if (!url || !key) {
-            showToast('API URL과 Anon Key를 모두 입력하세요.', 'err');
-            return;
-          }
-          
-          WbsServices.supabase.saveBrowserConfig(url, key);
-          _supabaseClient = null;
-          
-          const testClient = getSupabaseClient();
-          if (testClient) {
-            // 확인하는 동안 진행 상태를 보이고, 응답이 없으면 10초에 끊음(IR-16)
-            btnSave.disabled = true; btnSave.textContent = '연결 확인 중…';
-            showToast('Supabase 연결을 확인하는 중...', 'info');
-            const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('응답 시간 초과(10초)')), 10000));
-            Promise.race([WbsServices.supabase.testConnection(testClient), timeout])
-              .finally(() => { btnSave.disabled = false; btnSave.textContent = '저장'; })
-              .then(({ error }) => {
-              if (error) {
-                showToast('연동 실패: ' + error.message, 'err');
-                WbsServices.supabase.clearBrowserConfig();
-                _supabaseClient = null;
-                updateSupabaseStatus();
-              } else {
-                showToast('Supabase 클라우드 연동 성공!', 'ok');
-                updateSupabaseStatus();
-                updateHistoryCount();
-                populateFileSelect();
-                renderHistoryPage();
-              }
-            }).catch(err => {
-              showToast('연동 실패: ' + err.message, 'err');
-              WbsServices.supabase.clearBrowserConfig();
-              _supabaseClient = null;
-              updateSupabaseStatus();
-            });
-          } else {
-            showToast('Supabase 클라이언트 생성 실패.', 'err');
-            updateSupabaseStatus();
-          }
-        });
-      }
-      
-      if (btnClear) {
-        btnClear.addEventListener('click', async () => {
-          if (!(await confirmDialog('Supabase 클라우드 설정을 초기화하시겠습니까? (로컬 IndexedDB 데이터는 보존됩니다)', { title: '설정 초기화', okLabel: '초기화' }))) return;
-          WbsServices.supabase.clearBrowserConfig();
-          _supabaseClient = null;
-          document.getElementById('sbUrl').value = '';
-          document.getElementById('sbKey').value = '';
-          showToast('클라우드 연동이 초기화되었습니다.', '');
-          updateSupabaseStatus();
-          updateHistoryCount();
-          populateFileSelect();
-          renderHistoryPage();
-        });
-      }
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function initSupabaseEvents(...args) { return WbsManagement.upload.initSupabaseEvents(...args); }
 
     // 기준일 선택은 즉시 반영하지 않고 '검색' 버튼을 눌렀을 때만 적용(2026-12-28 사용자 결정 — 초기화 버튼 제거)
     // COR-003 5단계: 실제 일정/UI 모듈로 연결하는 임시 어댑터.
@@ -2350,267 +1794,63 @@
 
     /* ===================== 프로젝트 구성원 관리 ===================== */
     /* 연락처 공통 규격: 휴대폰 번호를 숫자만 입력해도 010-1234-5678 형식으로 저장·표시 */
-    function isValidMobile(value) { return WbsDomain.validation.isValidMobile(value); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function isValidMobile(...args) { return WbsManagement.members.isValidMobile(...args); }
 
-    function formatMobile(value) { return WbsDomain.validation.formatMobile(value); }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function formatMobile(...args) { return WbsManagement.members.formatMobile(...args); }
 
-    function toggleMemberForm(editData) {
-      const panel = document.getElementById('memberFormPanel');
-      if (editData) {
-        document.getElementById('memberFormTitle').textContent = '구성원 수정';
-        document.getElementById('mfEditId').value = editData.id;
-        document.getElementById('mfCreatedAt').value = editData.createdAt || '';
-        document.getElementById('mfName').value = editData.name || '';
-        document.getElementById('mfRole').value = editData.role || '';
-        document.getElementById('mfEmail').value = editData.email || '';
-        document.getElementById('mfPhone').value = formatMobile(editData.phone);
-        document.getElementById('mfTitle').value = editData.title || '';
-        setMemberImportVisible(false);
-        panel.classList.add('open');
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } else {
-        if (panel.classList.contains('open')) {
-          closeMemberForm();
-        } else {
-          // 검색으로 다른 프로젝트를 보는 중이어도 추가는 상단 선택 프로젝트에 되므로 제목에 밝힘
-          const viewingOther = _memberFilterProject !== null && _memberFilterProject !== _currentProject?.id;
-          document.getElementById('memberFormTitle').textContent = viewingOther && _currentProject ? `구성원 추가 (${_currentProject.name})` : '구성원 추가';
-          document.getElementById('mfEditId').value = '';
-          document.getElementById('mfCreatedAt').value = '';
-          document.getElementById('mfName').value = '';
-          document.getElementById('mfRole').value = '';
-          document.getElementById('mfEmail').value = '';
-          document.getElementById('mfPhone').value = '';
-          document.getElementById('mfTitle').value = '';
-          setMemberImportVisible(true);
-          renderMemberImportOptions();
-          panel.classList.add('open');
-          document.getElementById('mfName').focus();
-        }
-      }
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function toggleMemberForm(...args) { return WbsManagement.members.toggleMemberForm(...args); }
 
     /* 기존 구성원 불러오기 — 다른 프로젝트의 정보를 입력칸에 채우고, 저장하면 현재 프로젝트에 별도로 등록 */
-    let _memberImportCandidates = [];
 
-    function setMemberImportVisible(visible) {
-      document.getElementById('mfImportGroup').hidden = !visible;
-    }
 
-    function renderMemberImportOptions() {
-      const request = WbsState.beginRequest('member-import');
-      const select = document.getElementById('mfImport');
-      const projectId = _currentProject?.id ?? null;
-      Promise.all([mdbGetEveryMember(), mdbGetAll(), mdbGetProjects()]).then(([everyone, current, projects]) => {
-        if (!WbsState.isCurrent(request)) return;
-        // 비활성 프로젝트의 구성원은 불러오기 후보에서 제외(2단계: 다른 프로젝트의 구성원 불러오기에서도 비활성 자료 노출 차단)
-        const activeIds = new Set(projects.filter(pr => pr.is_active !== false).map(pr => pr.id));
-        const emailKey = m => (m.email || '').trim().toLowerCase();
-        const taken = new Set(current.map(emailKey));
-        const byEmail = new Map();   // 같은 사람(이메일)이 여러 프로젝트에 있어도 한 번만 표시
-        everyone.filter(m => m.project_id !== projectId && activeIds.has(m.project_id) && !taken.has(emailKey(m)))
-          .forEach(m => byEmail.set(emailKey(m), m));
-        _memberImportCandidates = [...byEmail.values()].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-        const hasCandidates = _memberImportCandidates.length > 0;
-        select.innerHTML = `<option value="">${hasCandidates ? '다른 프로젝트의 구성원 선택' : '불러올 다른 프로젝트 구성원이 없습니다'}</option>`
-          + _memberImportCandidates.map((m, i) => `<option value="${i}">${esc(m.name)}${m.title ? ' ' + esc(m.title) : ''} · ${esc(m.email)}</option>`).join('');
-        select.disabled = !hasCandidates;
-      }).catch(err => console.error('구성원 불러오기 목록 조회 실패:', err));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function setMemberImportVisible(...args) { return WbsManagement.members.setMemberImportVisible(...args); }
 
-    function applyMemberImport(index) {
-      const m = _memberImportCandidates[Number(index)];
-      if (index === '' || !m) return;
-      document.getElementById('mfName').value = m.name || '';
-      document.getElementById('mfTitle').value = m.title || '';
-      document.getElementById('mfRole').value = m.role || '';
-      document.getElementById('mfPhone').value = formatMobile(m.phone);
-      document.getElementById('mfEmail').value = m.email || '';
-      document.getElementById('mfRole').focus();   // 프로젝트마다 역할이 다를 수 있어 역할 칸으로 이동
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderMemberImportOptions(...args) { return WbsManagement.members.renderMemberImportOptions(...args); }
 
-    function closeMemberForm() {
-      document.getElementById('memberFormPanel').classList.remove('open');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function applyMemberImport(...args) { return WbsManagement.members.applyMemberImport(...args); }
 
-    function saveMember() {
-      const editIdForGuard = document.getElementById('mfEditId').value;
-      const targetProjectId = editIdForGuard ? _memberRows.find(r => r.id === Number(editIdForGuard))?.project_id : _currentProject?.id;
-      if (!projectIsActive(targetProjectId)) {
-        showToast('비활성 프로젝트는 읽기 전용이라 구성원 정보를 저장할 수 없습니다.', 'err');
-        return;
-      }
-      const fields = [
-        { id: 'mfName',  label: '이름' },
-        { id: 'mfRole',  label: '역할' },
-        { id: 'mfEmail', label: '이메일' },
-        { id: 'mfPhone', label: '연락처' },
-        { id: 'mfTitle', label: '직책' },
-      ];
-      for (const f of fields) {
-        const el = document.getElementById(f.id);
-        if (!el.value.trim()) {
-          showToast(`${f.label}을(를) 입력하세요.`, 'err');
-          el.focus();
-          return;
-        }
-      }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function closeMemberForm(...args) { return WbsManagement.members.closeMemberForm(...args); }
 
-      // 필수 입력 검사 뒤 형식 검사 — 'abc' 같은 이메일, 글자가 섞인 연락처는 저장하지 않음(IR-05)
-      if (!isValidEmail(document.getElementById('mfEmail').value)) {
-        showToast('이메일 형식을 확인하세요. (예: name@example.com)', 'err');
-        document.getElementById('mfEmail').focus();
-        return;
-      }
-      if (!isValidMobile(document.getElementById('mfPhone').value)) {
-        showToast('연락처는 휴대폰 번호로 입력하세요. (예: 01012345678)', 'err');
-        document.getElementById('mfPhone').focus();
-        return;
-      }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function saveMember(...args) { return WbsManagement.members.saveMember(...args); }
 
-      const name  = document.getElementById('mfName').value.trim();
-      const email = document.getElementById('mfEmail').value.trim();
-      const editId = document.getElementById('mfEditId').value;
-      const createdAt = document.getElementById('mfCreatedAt').value || new Date().toISOString();
-      const rec = {
-        name,
-        role:  document.getElementById('mfRole').value.trim(),
-        email,
-        phone: formatMobile(document.getElementById('mfPhone').value),
-        title: document.getElementById('mfTitle').value.trim(),
-        createdAt
-      };
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function editMember(...args) { return WbsManagement.members.editMember(...args); }
 
-      const promise = editId ? mdbPut(Number(editId), rec) : mdbAdd(rec);
-      promise.then(() => {
-        showToast(editId ? `"${name}" 정보가 수정되었습니다.` : `"${name}" 구성원이 추가되었습니다.`, 'ok');
-        closeMemberForm();
-        renderMembersPage();
-      }).catch(err => showToast('저장 오류: ' + err.message, 'err'));
-    }
-
-    function editMember(id) {
-      const m = _memberRows.find(r => r.id === id);
-      if (m) toggleMemberForm(m);
-    }
-
-    async function deleteMember(id) {
-      const m = _memberRows.find(r => r.id === id);
-      if (!m) return;
-      if (!projectIsActive(m.project_id)) {
-        showToast('비활성 프로젝트는 읽기 전용이라 구성원을 삭제할 수 없습니다.', 'err');
-        return;
-      }
-      const owner = m.project_id !== _currentProject?.id ? `[${memberProjectName(m.project_id)}] ` : '';
-      if (!(await confirmDialog(`${owner}"${m.name}" (${m.email}) 구성원을 삭제하시겠습니까?`, { title: '구성원 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      mdbDelete(id).then(() => {
-        showToast('삭제되었습니다.', '');
-        renderMembersPage();
-      }).catch(err => showToast('삭제 오류: ' + err.message, 'err'));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function deleteMember(...args) { return WbsManagement.members.deleteMember(...args); }
 
     /* 구성원 검색 — 프로젝트 기본값은 상단 선택 프로젝트(null), 'all'은 전체 프로젝트 */
-    let _memberRows = [];
-    let _memberProjects = [];
-    let _memberFilterProject = null;
+
+
     // 검색어 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(관리자 전용 메뉴 검색 UI 통일, 2026-12-31)
-    let _memberKeyword = '';
-    let memberRenderVersion = 0;
 
-    function memberProjectName(projectId) {
-      return _memberProjects.find(p => p.id === projectId)?.name || '-';
-    }
 
-    function resetMemberFilter() {
-      _memberFilterProject = null;
-      _memberKeyword = '';
-      resetListPage('members');
-      document.getElementById('memberFilterKeyword').value = '';
-    }
 
-    function onMemberSearchClick() {
-      const value = document.getElementById('memberFilterProject').value;
-      _memberFilterProject = value === 'all' ? 'all' : Number(value);
-      _memberKeyword = document.getElementById('memberFilterKeyword').value;
-      resetListPage('members');
-      renderMemberTable();
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function memberProjectName(...args) { return WbsManagement.members.memberProjectName(...args); }
 
-    function onMemberResetClick() {
-      _memberFilterProject = null;
-      _memberKeyword = '';
-      resetListPage('members');
-      renderMemberTable();
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function resetMemberFilter(...args) { return WbsManagement.members.resetMemberFilter(...args); }
 
-    function renderMembersPage() {
-      const request = WbsState.beginRequest('members');
-      if (!document.getElementById('memberTableBody')) return;
-      const version = ++memberRenderVersion;
-      Promise.all([mdbGetEveryMember(), mdbGetProjects()]).then(([everyone, projects]) => {
-        if (version !== memberRenderVersion || !WbsState.isCurrent(request)) return;
-        _memberRows = everyone;
-        _memberProjects = projects;
-        if (_currentProject && !projects.some(p => p.id === _currentProject.id)) _memberProjects = [_currentProject, ...projects];
-        if (typeof _memberFilterProject === 'number' && !_memberProjects.some(p => p.id === _memberFilterProject)) _memberFilterProject = null;
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onMemberSearchClick(...args) { return WbsManagement.members.onMemberSearchClick(...args); }
 
-        // 왼쪽 메뉴 숫자는 검색과 무관하게 상단 선택 프로젝트의 인원
-        const navBadge = document.getElementById('navCountMembers');
-        const currentCount = everyone.filter(m => m.project_id === (_currentProject?.id ?? null)).length;
-        if (navBadge) { navBadge.textContent = currentCount; navBadge.hidden = !(currentCount > 0); }
-        renderMemberTable();
-      }).catch(err => console.error('구성원 목록 조회 실패:', err));
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onMemberResetClick(...args) { return WbsManagement.members.onMemberResetClick(...args); }
 
-    function renderMemberTable() {
-      const tbody = document.getElementById('memberTableBody');
-      const select = document.getElementById('memberFilterProject');
-      const currentId = _currentProject?.id ?? null;
-      const filter = _memberFilterProject ?? currentId;
-      const isAll = filter === 'all';
-      select.innerHTML = `<option value="all">전체 프로젝트</option>`
-        + _memberProjects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-      select.value = isAll ? 'all' : String(filter ?? 'all');
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderMembersPage(...args) { return WbsManagement.members.renderMembersPage(...args); }
 
-      const kwInput = document.getElementById('memberFilterKeyword');
-      if (kwInput) kwInput.value = _memberKeyword;
-      const keyword = _memberKeyword.trim().toLowerCase();
-      const digits = /^[0-9\- ]+$/.test(keyword) ? keyword.replace(/\D/g, '') : '';
-      const matches = m => {
-        const text = [memberProjectName(m.project_id), m.name, m.role, m.title, m.email, m.phone].map(v => (v || '').toLowerCase());
-        return text.some(v => v.includes(keyword)) || (digits && (m.phone || '').replace(/\D/g, '').includes(digits));
-      };
-      const rows = _memberRows.filter(m => (isAll || m.project_id === filter) && (!keyword || matches(m)));
-
-      document.getElementById('memberCountLabel').textContent = rows.length;
-      renderListControls('members', tbody.closest('.table-wrap'), rows.length, renderMemberTable);
-
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="table-empty">${keyword ? '검색 결과가 없습니다. 검색어를 확인해 주세요.' : '등록된 구성원이 없습니다. 구성원 추가 버튼을 눌러 등록해 주세요.'}</td></tr>`;
-        return;
-      }
-
-      const dash = '<span class="text-muted">-</span>';
-      // 이름·직책·연락처는 짧은 값이라 줄바꿈하지 않음(DF-012)
-      const offset = listOffset('members');
-      tbody.innerHTML = listSlice('members', rows).map((m, i) => {
-        const role = m.role ? `<span class="member-role-badge">${esc(m.role)}</span>` : dash;
-        return `<tr>
-            <td>${offset + i + 1}</td>
-            <td>${esc(memberProjectName(m.project_id))}</td>
-            <td class="cell-nowrap">${esc(m.name)}</td>
-            <td>${role}</td>
-            <td class="cell-nowrap">${m.title ? esc(m.title) : dash}</td>
-            <td>${esc(m.email)}</td>
-            <td class="cell-nowrap">${m.phone ? esc(formatMobile(m.phone)) : dash}</td>
-            <td><div class="member-actions">${projectIsActive(m.project_id)
-              ? `<button type="button" class="btn btn-secondary btn-row" onclick="editMember(${m.id})">수정</button>
-              <button type="button" class="btn btn-delete btn-row" onclick="deleteMember(${m.id})">삭제</button>`
-              : '<span class="text-muted">비활성 프로젝트</span>'
-            }</div></td>
-          </tr>`;
-      }).join('');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderMemberTable(...args) { return WbsManagement.members.renderMemberTable(...args); }
 
     function fmtSavedAt(iso) { return WbsDomain.date.fmtSavedAt(iso); }
 
@@ -2752,37 +1992,11 @@
     }
 
     // 잘못 올린 엑셀 삭제: 경고 확인 뒤 로그인 상태여도 비밀번호를 다시 확인
-    async function deleteAnalysis(id) {
-      if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 저장 결과를 삭제할 수 없습니다.')) return;
-      const all = await getCombinedHistoryList();
-      const r = all.find(x => x.id === id);
-      const label = r ? `"${r.fileName}" (기준일 ${fmtDot(r.wbsDate)})` : `ID ${id}번 결과`;
-      if (!(await confirmDialog(`${label}의 저장 결과를 삭제하면 복구할 수 없습니다. 삭제하시겠습니까?`, { title: '업로드 파일 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      WbsRuntime.auth.reconfirm(() => doDeleteAnalysis(id, r ? r.fileName : ''), '업로드 파일을 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function deleteAnalysis(...args) { return WbsManagement.upload.deleteAnalysis(...args); }
 
-    function doDeleteAnalysis(id, fileName) {
-      const client = getSupabaseClient();
-      const doDelete = () => {
-        genDbDelete(id).catch(() => {});
-        // 지금 주소의 ?id=가 삭제한 결과면 주소에서 지움 — 새로고침 때 없는 결과로 접속하지 않게(IR-14)
-        if (new URLSearchParams(window.location.search).get('id') === String(id)) updateUrlParam(null);
-        showToast('삭제되었습니다.', '');
-        // 화면에 열려 있던 파일을 지웠으면 다시 불러와 남은 최신 결과로 교체(현재 화면 주소는 유지)
-        if (fileName && fileName === CURRENT_SOURCE_NAME) { setTimeout(() => location.reload(), 800); return; }
-        updateHistoryCount();
-        populateFileSelect();
-        renderHistoryPage();
-      };
-      if (client) {
-        showToast('클라우드에서 삭제 중...', 'info');
-        WbsServices.analyses.remove(id)
-          .then(({ error }) => { if (error) throw error; doDelete(); })
-          .catch(err => showToast('클라우드 삭제 오류: ' + err.message, 'err'));
-      } else {
-        doDelete();
-      }
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function doDeleteAnalysis(...args) { return WbsManagement.upload.doDeleteAnalysis(...args); }
 
     /* ===================== Gen IndexedDB (로컬 캐시) ===================== */
     const { GEN_DB_NAME, GEN_DB_VER } = WbsServices.cache;
@@ -2811,172 +2025,53 @@
 
     /* ===================== 프로젝트 관리 ===================== */
     // 화면 상단 전환 버튼은 등록된(활성) 프로젝트 중 하나를 고르는 단순 팝업만 연다(추가·수정·활성화 등은 "프로젝트 관리" 메뉴, 2026-12-29)
-    function onClickProjectSwitch() {
-      requireAuthThen(openProjectSwitchModal, '프로젝트 전환은 관리자만 가능합니다.');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onClickProjectSwitch(...args) { return WbsManagement.projects.onClickProjectSwitch(...args); }
 
-    function openProjectSwitchModal() {
-      setModalOpen(document.getElementById('projSwitchOverlay'), true);
-      renderProjectSwitchList();
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function openProjectSwitchModal(...args) { return WbsManagement.projects.openProjectSwitchModal(...args); }
 
-    function closeProjSwitchModal() {
-      setModalOpen(document.getElementById('projSwitchOverlay'), false);
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function closeProjSwitchModal(...args) { return WbsManagement.projects.closeProjSwitchModal(...args); }
 
-    function renderProjectSwitchList() {
-      const box = document.getElementById('projSwitchList');
-      const client = getSupabaseClient();
-      if (!client) { box.innerHTML = '<div class="proj-empty">Supabase 연결이 필요합니다.</div>'; return; }
-      box.innerHTML = '<div class="proj-empty">불러오는 중…</div>';
-      WbsServices.projects.list(true).then(({ data, error }) => {
-        if (error) { showToast('프로젝트 목록 오류: ' + (error?.message || String(error)), 'err'); return; }
-        const list = data || [];
-        if (list.length === 0) { box.innerHTML = '<div class="proj-empty">등록된 프로젝트가 없습니다.</div>'; return; }
-        box.innerHTML = list.map(p => {
-          const isCurrent = _currentProject && _currentProject.id === p.id;
-          const escapedP = esc(JSON.stringify(p));
-          return `<button type="button" class="proj-switch-item${isCurrent ? ' current' : ''}" data-p="${escapedP}" ${isCurrent ? 'disabled' : "onclick=\"selectProject(JSON.parse(this.dataset.p))\""}>
-            <span class="proj-switch-name">${esc(p.name)}</span>
-            ${isCurrent ? '<span class="badge-info">현재 선택</span>' : ''}
-          </button>`;
-        }).join('');
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderProjectSwitchList(...args) { return WbsManagement.projects.renderProjectSwitchList(...args); }
 
     // 프로젝트 관리의 기본 필터는 '활성 프로젝트'(2단계 P행)
-    let _projStatusFilter = 'active';
+
     // 검색어·수행연도·기간 입력은 즉시 반영하지 않고 '검색' 버튼(또는 Enter)을 눌렀을 때만 적용(요구사항 명세서·게시판과 같은 검색 UI 통일, 2026-12-31)
-    let _projKeyword = '';
-    let _projYear = '';
-    let _projDateFrom = '';
-    let _projDateTo = '';
 
-    function setProjStatusFilter(status) {
-      _projStatusFilter = status;
-      resetListPage('projects');
-      document.querySelectorAll('.proj-filter-tab').forEach(b => {
-        const on = b.dataset.status === status;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-      renderProjectList();
-    }
 
-    function onProjSearchClick() {
-      _projKeyword = document.getElementById('projSearchKeyword').value;
-      _projYear = document.getElementById('projSearchYear').value;
-      _projDateFrom = document.getElementById('projSearchDateFrom').value;
-      _projDateTo = document.getElementById('projSearchDateTo').value;
-      resetListPage('projects');
-      renderProjectList();
-    }
 
-    function onProjResetClick() {
-      _projKeyword = ''; _projYear = ''; _projDateFrom = ''; _projDateTo = '';
-      resetListPage('projects');
-      renderProjectList();
-    }
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function setProjStatusFilter(...args) { return WbsManagement.projects.setProjStatusFilter(...args); }
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onProjSearchClick(...args) { return WbsManagement.projects.onProjSearchClick(...args); }
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onProjResetClick(...args) { return WbsManagement.projects.onProjResetClick(...args); }
 
     // 목록·검색·추가·수정 모두 화면 안에서 처리 — 디자인 가이드 6.2.1·E9에 따라 입력 폼은 레이어 팝업으로 두지 않음(2026-12-31)
-    function renderProjectsPage() {
-      closeProjAddForm();
-      setProjStatusFilter('active');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderProjectsPage(...args) { return WbsManagement.projects.renderProjectsPage(...args); }
 
     // 수정 중인 프로젝트의 원본 데이터(상태 전환에 사용) — 목록이 아닌 수정 화면에서 활성화/비활성화를 처리하기 위함(2026-12-31)
-    let _projFormEditData = null;
 
-    function openProjAddForm(editData) {
-      _projFormEditData = editData || null;
-      document.getElementById('projAddFormTitle').textContent = editData ? '프로젝트 수정' : '새 프로젝트 추가';
-      document.getElementById('pfEditId').value = editData ? editData.id : '';
-      document.getElementById('pfName').value = editData ? (editData.name || '') : '';
-      document.getElementById('pfYear').value = editData && editData.year ? editData.year : '';
-      document.getElementById('pfStartDate').value = editData ? (editData.start_date || '') : '';
-      document.getElementById('pfEndDate').value = editData ? (editData.end_date || '') : '';
-      const statusRow = document.getElementById('pfStatusRow');
-      if (editData) {
-        const isActive = editData.is_active !== false;
-        const badge = document.getElementById('pfStatusBadge');
-        badge.textContent = isActive ? '활성' : '비활성';
-        badge.className = isActive ? 'badge-success' : 'badge-warning';
-        document.getElementById('pfToggleStatusBtn').textContent = isActive ? '비활성화' : '재활성화';
-        statusRow.hidden = false;
-      } else {
-        statusRow.hidden = true;
-      }
-      const panel = document.getElementById('projAddForm');
-      panel.classList.add('open');
-      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      setTimeout(() => document.getElementById('pfName').focus(), 50);
-    }
 
-    function closeProjAddForm() {
-      _projFormEditData = null;
-      document.getElementById('projAddForm').classList.remove('open');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function openProjAddForm(...args) { return WbsManagement.projects.openProjAddForm(...args); }
+
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function closeProjAddForm(...args) { return WbsManagement.projects.closeProjAddForm(...args); }
 
     // 프로젝트 수정 화면의 "비활성화/재활성화" 버튼 — 목록에서 바로 처리하지 않고 수정 화면에서만 상태를 바꾼다(2026-12-31)
-    async function onProjFormToggleStatus() {
-      if (!_projFormEditData) return;
-      const makeActive = _projFormEditData.is_active === false;
-      const ok = await toggleProjectActive(_projFormEditData, makeActive);
-      if (ok) closeProjAddForm();
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function onProjFormToggleStatus(...args) { return WbsManagement.projects.onProjFormToggleStatus(...args); }
 
-    function saveProjForm() {
-      const name = document.getElementById('pfName').value.trim();
-      if (!name) { showToast('프로젝트명을 입력하세요.', 'err'); document.getElementById('pfName').focus(); return; }
-      const yearRaw = document.getElementById('pfYear').value.trim();
-      const year = yearRaw ? Number(yearRaw) : null;
-      if (yearRaw && (!Number.isInteger(year) || year < 2000 || year > 2099)) {
-        showToast('수행연도는 2000~2099 사이의 숫자로 입력하세요.', 'err');
-        document.getElementById('pfYear').focus();
-        return;
-      }
-      const startDate = document.getElementById('pfStartDate').value || null;
-      const endDate = document.getElementById('pfEndDate').value || null;
-      if (startDate && endDate && endDate < startDate) {
-        showToast('종료일은 시작일 이후여야 합니다.', 'err');
-        document.getElementById('pfEndDate').focus();
-        return;
-      }
-      const editId = document.getElementById('pfEditId').value;
-      const record = { name, start_date: startDate, end_date: endDate };
-      // year는 값이 있을 때만 payload에 넣는다 — sql/supabase_setup_wbs_gen.sql의 year 컬럼 추가를 아직 실행하지 않은 환경에서도
-      // 연도를 입력하지 않는 한 프로젝트 추가·수정 자체는 계속 동작하게 하기 위함(DF-신규)
-      if (year !== null) record.year = year;
-      const client = getSupabaseClient();
-      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
-
-      const promise = WbsServices.projects.save(record, editId);
-
-      promise.then(({ data, error }) => {
-        if (error) throw error;
-        if (!data) throw new Error('저장된 데이터를 가져오지 못했습니다.');
-        showToast(editId ? '프로젝트가 수정되었습니다.' : '프로젝트가 추가되었습니다.', 'ok');
-        closeProjAddForm();
-        if (!editId) {
-          selectProject(Array.isArray(data) ? data[0] : data);
-        } else {
-          const row = Array.isArray(data) ? data[0] : data;
-          if (_currentProject && row && _currentProject.id === row.id) {
-            _currentProject = row;
-            updateProjectUI();
-          }
-        }
-        // 추가·수정 모두 목록을 바로 새로고침 — 새 프로젝트 추가 시 selectProject()는 목록을 다시 그리지 않아 방금 만든 항목이 보이지 않는 문제가 있었음(DF-신규)
-        renderProjectList();
-      }).catch(err => {
-        const msg = err?.message || String(err);
-        if (msg.includes('does not exist') || msg.includes('relation')) {
-          showToast('Supabase 테이블이 없습니다. sql/supabase_setup_wbs_gen.sql 을 실행하세요.', 'err');   // 현행 wbs_gen 스키마 생성 파일 안내(DF-028)
-        } else {
-          showToast('저장 오류: ' + msg, 'err');
-        }
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function saveProjForm(...args) { return WbsManagement.projects.saveProjForm(...args); }
 
     function selectProject(project) {
       WbsState.selectProject(project, startOfDay(new Date()));
@@ -3012,174 +2107,30 @@
       if (banner) banner.hidden = !(_currentProject && _currentProject.is_active === false);
     }
 
-    function renderProjectList() {
-      const tbody = document.getElementById('projTableBody');
-      const client = getSupabaseClient();
-      if (!client) {
-        tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Supabase 연결이 필요합니다.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">불러오는 중…</td></tr>';
-      WbsServices.projects.list().then(({ data, error }) => {
-        if (error) {
-          const m = error?.message || String(error);
-          if (m.includes('does not exist') || m.includes('relation')) {
-            tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Supabase 테이블이 없습니다.<br>Supabase SQL Editor에서 sql/supabase_setup_wbs_gen.sql을 실행해 주세요.</td></tr>';
-          } else {
-            showToast('프로젝트 목록 오류: ' + m, 'err');
-          }
-          return;
-        }
-        const all = data || [];
-        const kwInput = document.getElementById('projSearchKeyword');
-        if (kwInput) kwInput.value = _projKeyword;
-        const fromInput = document.getElementById('projSearchDateFrom');
-        if (fromInput) fromInput.value = _projDateFrom;
-        const toInput = document.getElementById('projSearchDateTo');
-        if (toInput) toInput.value = _projDateTo;
-        // 수행연도 검색 select는 실제 등록된 값만 보기 좋게 최신순으로 제공
-        const yearSelect = document.getElementById('projSearchYear');
-        if (yearSelect) {
-          const years = Array.from(new Set(all.map(p => p.year).filter(Boolean))).sort((a, b) => b - a);
-          yearSelect.innerHTML = '<option value="">전체</option>' + years.map(y => `<option value="${y}">${y}년</option>`).join('');
-          yearSelect.value = _projYear;
-        }
-        const keyword = _projKeyword.trim().toLowerCase();
-        // 기본 필터는 '활성 프로젝트', '비활성 프로젝트'·'전체'도 제공(2단계 P행). 검색어는 프로젝트명 포함 검색(2026-12-29 화면 전환)
-        // 수행연도·기간 검색 추가(2026-12-31) — 기간은 검색 범위와 프로젝트 기간이 겹치면 일치로 본다. 기간 정보가 전혀 없는 프로젝트는 기간 검색 시 제외
-        const list = all.filter(p => {
-          const statusOk = _projStatusFilter === 'inactive' ? p.is_active === false
-            : _projStatusFilter === 'all' ? true
-            : p.is_active !== false;
-          const yearOk = !_projYear || String(p.year || '') === _projYear;
-          const periodOk = (!_projDateFrom && !_projDateTo) || (
-            (p.start_date || p.end_date) &&
-            (!_projDateTo || !p.start_date || p.start_date <= _projDateTo) &&
-            (!_projDateFrom || !p.end_date || p.end_date >= _projDateFrom)
-          );
-          return statusOk && yearOk && periodOk && (!keyword || (p.name || '').toLowerCase().includes(keyword));
-        });
-        renderListControls('projects', tbody.closest('.table-wrap'), list.length, renderProjectList);
-        if (list.length === 0) {
-          const searched = keyword || _projYear || _projDateFrom || _projDateTo;
-          const emptyMsg = searched
-            ? '검색 결과가 없습니다. 검색 조건을 확인해 주세요.'
-            : (_projStatusFilter === 'active'
-              ? '등록된 프로젝트가 없습니다. 새 프로젝트 추가를 눌러 시작해 주세요.'
-              : '해당하는 프로젝트가 없습니다.');
-          tbody.innerHTML = `<tr><td colspan="6" class="table-empty">${emptyMsg}</td></tr>`;
-          return;
-        }
-        const dash = '<span class="text-muted">-</span>';
-        const offset = listOffset('projects');
-        tbody.innerHTML = listSlice('projects', list).map((p, i) => {
-          const isCurrent = _currentProject && _currentProject.id === p.id;
-          const isActive = p.is_active !== false;
-          const period = (p.start_date || p.end_date) ? `${fmtDot(p.start_date)} ~ ${fmtDot(p.end_date)}` : dash;
-          const escapedP = esc(JSON.stringify(p));
-          const statusCell = isActive
-            ? '<span class="badge-success">활성</span>'
-            : `<span class="badge-warning">비활성${p.deactivated_at ? '<br>' + esc(fmtDot(String(p.deactivated_at).slice(0, 10))) : ''}</span>`;
-          return `<tr${isCurrent ? ' class="current-proj-row"' : ''}>
-            <td>${offset + i + 1}</td>
-            <td>${esc(p.name)}</td>
-            <td>${p.year ? esc(String(p.year)) + '년' : dash}</td>
-            <td class="cell-nowrap">${period}</td>
-            <td>${statusCell}</td>
-            <td><div class="proj-table-actions">
-              <button type="button" class="btn btn-secondary btn-row" onclick="openProjAddForm(JSON.parse(this.dataset.p))" data-p="${escapedP}">수정</button>
-              <button type="button" class="btn btn-delete btn-row" onclick="deleteProjConfirm(JSON.parse(this.dataset.p))" data-p="${escapedP}">삭제</button>
-            </div></td>
-          </tr>`;
-        }).join('');
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function renderProjectList(...args) { return WbsManagement.projects.renderProjectList(...args); }
 
     // 프로젝트 상태 변경 — 목록이 아닌 프로젝트 수정 화면에서만 호출(2026-12-31). 자료는 삭제되지 않고 그대로 보존.
     // 반환값은 상태 변경이 실제로 이뤄졌는지(성공)이며, 호출부(onProjFormToggleStatus)가 수정 화면을 닫을지 판단하는 데 쓴다.
-    async function toggleProjectActive(p, makeActive) {
-      const verb = makeActive ? '재활성화' : '비활성화';
-      const extra = makeActive ? '' : ' 비활성화해도 저장된 WBS·구성원 자료는 삭제되지 않고 그대로 보존됩니다. 일반 사용자 접근은 관리자 확인 후로 제한됩니다.';
-      if (!(await confirmDialog(`"${p.name}" 프로젝트를 ${verb}하시겠습니까?${extra}`, { title: `프로젝트 ${verb}`, okLabel: verb }))) return false;
-      const client = getSupabaseClient();
-      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return false; }
-      const patch = makeActive ? { is_active: true, deactivated_at: null } : { is_active: false, deactivated_at: new Date().toISOString() };
-      const { data, error } = await WbsServices.projects.patch(p.id, patch);
-      if (error) { showToast('상태 변경 오류: ' + error.message, 'err'); return false; }
-      showToast(`"${p.name}" 프로젝트가 ${verb}되었습니다.`, 'ok');
-      if (_currentProject && _currentProject.id === p.id) { _currentProject = data; updateProjectUI(); }
-      renderProjectList();
-      return true;
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function toggleProjectActive(...args) { return WbsManagement.projects.toggleProjectActive(...args); }
 
     // 목록의 삭제는 활성·비활성 상태와 무관하게 바로 제공: 경고 → 확인 → 비밀번호 재확인 → 삭제 진행 → 정리(2026-12-31, 목록 관리는 수정·삭제로 단순화)
     // 경고 문구에 3·4단계에서 추가된 요구사항·게시판·첨부파일도 포함(DF-037)
-    async function deleteProjConfirm(p) {
-      if (!(await confirmDialog(`"${p.name}" 프로젝트를 삭제하면 저장된 WBS 분석 결과, 구성원, 요구사항 명세서, 주간보고서·회의록(첨부파일 포함) 정보가 모두 사라지며 복구할 수 없습니다. 진행하시겠습니까?`, { title: '프로젝트 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
-      // 로그인 상태여도 삭제 직전에 비밀번호를 다시 확인 — 실수 방지
-      WbsRuntime.auth.reconfirm(() => doDeleteProject(p.id), '프로젝트를 삭제하려면 비밀번호를 한 번 더 입력해 주세요.');
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function deleteProjConfirm(...args) { return WbsManagement.projects.deleteProjConfirm(...args); }
 
-    function doDeleteProject(id) {
-      const client = getSupabaseClient();
-      if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
-      WbsServices.projects.remove(id).then(({ error }) => {
-        if (error) { showToast('삭제 오류: ' + error.message, 'err'); return; }
-        purgeProjectCache(id);   // 브라우저 캐시까지 정리(2단계 캐시 무효화)
-        showToast('프로젝트가 삭제되었습니다.', '');
-        if (_currentProject && _currentProject.id === id) {
-          // 삭제한 프로젝트의 데이터가 화면에 남지 않도록 비우고, 팝업은 열어 둬 다른 프로젝트를 고르게 함(DF-007)
-          _currentProject = null;
-          WbsState.forgetProject();
-          updateProjectUI();
-          updateUrlParam(null);
-          updateShareLinkParams(null, null);
-          WBS_DATA = []; CURRENT_SOURCE_NAME = ''; CURRENT_FILE_BUFFER = null;
-          TODAY = startOfDay(new Date());
-          document.getElementById('saveBar').classList.remove('visible');
-          initFilters(); renderAll();
-          updateHistoryCount(); populateFileSelect(); renderMembersPage(); renderReqPage(); renderPostPage('weekly'); renderPostPage('minutes');
-        }
-        renderProjectList();
-      });
-    }
+    // COR-003 6단계: 기능 모듈로 연결하는 임시 호출 어댑터(8단계 제거).
+    function doDeleteProject(...args) { return WbsManagement.projects.doDeleteProject(...args); }
 
     // 삭제한 프로젝트의 IndexedDB 캐시(분석 결과·구성원)를 함께 지움 — 되살아나 보이는 것을 막음(2단계 캐시 무효화)
     // COR-003: 기존 화면 호출을 유지하는 임시 서비스 어댑터(8단계 제거).
     function purgeProjectCache(projectId) { return WbsServices.cache.purgeProjectCache(projectId).catch(() => {}); }
 
-    document.addEventListener('keydown', ev => {
-      if (ev.key === 'Escape' && document.getElementById('projSwitchOverlay').classList.contains('open')) closeProjSwitchModal();
-    });
-
-    const uploadZone = document.getElementById('uploadZone');
-    const fileInput = document.getElementById('fileInput');
-    uploadZone.addEventListener('click', () => fileInput.click());
-    uploadZone.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
-    });
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
-      e.target.value = '';   // 같은 파일을 연속으로 다시 골라도 change가 발생하도록 비움(DF-002)
-    });
-    ['dragenter', 'dragover'].forEach(evt => {
-      uploadZone.addEventListener(evt, (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
-    });
-    ['dragleave', 'drop'].forEach(evt => {
-      uploadZone.addEventListener(evt, (e) => { e.preventDefault(); uploadZone.classList.remove('dragover'); });
-    });
-    uploadZone.addEventListener('drop', (e) => {
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-    });
-
-    document.getElementById('btnSaveFinal').addEventListener('click', saveCurrentAnalysis);
 
     /* ===================== 초기 실행 ===================== */
-    // COR-003 4단계: 아직 이전하지 않은 화면의 렌더 포트만 공통 레지스트리에 등록합니다.
+    // COR-003 6단계: 남은 요구사항·게시판 8개 화면의 임시 렌더 포트만 연결합니다.
     function renderLegacyPage(pageId) {
-      if (pageId === 'p-projects') return renderProjectsPage();
-      if (pageId === 'p-members') { resetMemberFilter(); return renderMembersPage(); }
-      if (pageId === 'p-mail') return renderMailPage();
       if (pageId === 'p-req') return renderReqPage();
       if (pageId === 'p-req-table') return renderReqTablePage();
       if (pageId === 'p-weekly') return renderPostPage('weekly');
@@ -3193,6 +2144,7 @@
       verifyPassword: async value => (await sha256Hex(value)) === ADMIN_PW_SHA256,
       afterLogin: runFileJanitor, closeReqReplaceModal, closeReqUploadErrorModal });
     WbsRuntime.init();
+    WbsManagement.init();
 
     initFilters();
     updateProjectUI();

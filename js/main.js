@@ -1,4 +1,4 @@
-// COR-003 3단계: 업무 모듈·서비스·공통 상태를 조립한 뒤 기존 화면을 한 번 실행합니다.
+// COR-003 6단계: 업무·서비스·상태와 일정/관리 화면을 조립하고 정적 자원을 준비합니다.
 import * as date from './domain/date.js';
 import * as schedule from './domain/schedule.js';
 import * as wbsParser from './domain/wbs-parser.js';
@@ -9,6 +9,7 @@ import { createAppState } from './core/app-state.js';
 import { bindLegacyState } from './core/legacy-state.js';
 import { createRuntime } from './core/runtime.js';
 import { createScheduleFeature, SCHEDULE_VIEWS } from './features/schedule/controller.js';
+import { createManagementFeature, MANAGEMENT_VIEWS, MANAGEMENT_FRAGMENTS } from './features/management/controller.js';
 import { createSupabaseService } from './services/supabase-client.js';
 import { createIndexedDbService } from './services/indexed-db.js';
 import { createAnalysesService } from './services/analyses.js';
@@ -41,12 +42,18 @@ const services = {
 window.WbsState = state;
 window.WbsServices = Object.freeze(services);
 bindLegacyState(window, state, supabase);
-let scheduleFeature;
+let scheduleFeature, managementFeature;
 const pages = Object.fromEntries(Object.entries(SCHEDULE_VIEWS).map(([pageId, name]) => [pageId, {
   templateUrl: new URL('../views/schedule/' + name + '.html', import.meta.url).href,
   createController: () => scheduleFeature.createController(pageId)
 }]));
-window.WbsRuntime = createRuntime({ document, window, state, services, pages });
+for (const [pageId, name] of Object.entries(MANAGEMENT_VIEWS)) pages[pageId] = {
+  templateUrl: new URL('../views/management/' + name + '.html', import.meta.url).href,
+  createController: () => managementFeature.createController(pageId)
+};
+const fragments = Object.entries(MANAGEMENT_FRAGMENTS).map(([pageId, name]) => ({ pageId,
+  templateUrl: new URL('../views/management/' + name + '.html', import.meta.url).href }));
+window.WbsRuntime = createRuntime({ document, window, state, services, pages, fragments });
 // 기존 실행기의 최초 경로 관찰만 보존합니다. 실제 소유자는 router입니다.
 Object.defineProperty(window, '_startRoutePending', { configurable: true,
   get: () => window.WbsRuntime.router.isStartPending() });
@@ -66,6 +73,57 @@ function startApplication() {
     if (!scheduleFeature) scheduleFeature = createScheduleFeature({ document, window, state, services,
       domain: window.WbsDomain, ui: window.WbsRuntime,
       actions: { restoreAnalysis: id => window.restoreAnalysis(id), downloadAnalysisFile: id => window.downloadAnalysisFile(id) } });
+    if (!managementFeature) managementFeature = createManagementFeature({ document, window, state, services,
+      domain: window.WbsDomain, ui: window.WbsRuntime, actions: {
+      blockIfInactive: (...args) => window.blockIfInactive(...args),
+      buildNextWeekText: (...args) => window.buildNextWeekText(...args),
+      calcActualRate: (...args) => window.calcActualRate(...args),
+      calcPlanRate: (...args) => window.calcPlanRate(...args),
+      confirmDialog: (...args) => window.confirmDialog(...args),
+      esc: (...args) => window.esc(...args),
+      fmt: (...args) => window.fmt(...args),
+      fmtDot: (...args) => window.fmtDot(...args),
+      genDbDelete: (...args) => window.genDbDelete(...args),
+      genDbGetAll: (...args) => window.genDbGetAll(...args),
+      getCombinedHistoryList: (...args) => window.getCombinedHistoryList(...args),
+      getSupabaseClient: (...args) => window.getSupabaseClient(...args),
+      getSupabaseConfig: (...args) => window.getSupabaseConfig(...args),
+      initFilters: (...args) => window.initFilters(...args),
+      isValidEmail: (...args) => window.isValidEmail(...args),
+      listOffset: (...args) => window.listOffset(...args),
+      listSlice: (...args) => window.listSlice(...args),
+      mdbAdd: (...args) => window.mdbAdd(...args),
+      mdbDelete: (...args) => window.mdbDelete(...args),
+      mdbGetAll: (...args) => window.mdbGetAll(...args),
+      mdbGetEveryMember: (...args) => window.mdbGetEveryMember(...args),
+      mdbGetProjects: (...args) => window.mdbGetProjects(...args),
+      mdbPut: (...args) => window.mdbPut(...args),
+      navigateTo: (...args) => window.navigateTo(...args),
+      parseDate: (...args) => window.parseDate(...args),
+      parseWbsWorkbook: (...args) => window.parseWbsWorkbook(...args),
+      populateFileSelect: (...args) => window.populateFileSelect(...args),
+      purgeProjectCache: (...args) => window.purgeProjectCache(...args),
+      renderAll: (...args) => window.renderAll(...args),
+      renderHistoryPage: (...args) => window.renderHistoryPage(...args),
+      renderListControls: (...args) => window.renderListControls(...args),
+      renderMembersPage: (...args) => window.renderMembersPage(...args),
+      renderPostPage: (...args) => window.renderPostPage(...args),
+      renderReqPage: (...args) => window.renderReqPage(...args),
+      requireAuthThen: (...args) => window.requireAuthThen(...args),
+      resetListPage: (...args) => window.resetListPage(...args),
+      selectProject: (...args) => window.selectProject(...args),
+      setModalOpen: (...args) => window.setModalOpen(...args),
+      showToast: (...args) => window.showToast(...args),
+      startOfDay: (...args) => window.startOfDay(...args),
+      taskStatus: (...args) => window.taskStatus(...args),
+      toggleSettingsPanel: (...args) => window.toggleSettingsPanel(...args),
+      updateHistoryCount: (...args) => window.updateHistoryCount(...args),
+      updateProjectUI: (...args) => window.updateProjectUI(...args),
+      updateShareLinkParams: (...args) => window.updateShareLinkParams(...args),
+      updateUrlParam: (...args) => window.updateUrlParam(...args),
+      mailDefaults: () => window.getMailDefaults()
+    } });
+    window.WbsManagement = managementFeature;
     window.WbsSchedule = scheduleFeature; // 8단계까지 기존 호출만 연결합니다.
     return new Promise((resolve, reject) => {
       const script = document.createElement('script'); script.src = new URL('./app.js', import.meta.url).href;
