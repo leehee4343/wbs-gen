@@ -64,7 +64,7 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
           if (client) {
             ui.toast.showToast('클라우드에서 데이터를 불러오는 중...', 'info');
             services.analyses.getCloudRecord(id).then(({ data, error }) => {
-        if (!state.isCurrent(request)) return;
+              if (!state.isCurrent(request)) return;
               if (error) throw error;
               if (!data) { ui.toast.showToast('저장 레코드를 찾을 수 없습니다.', 'err'); return; }
               if (state.getSnapshot().project && data.project_id !== state.getSnapshot().project.id) {
@@ -81,12 +81,14 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
               loadAnalysisRecord(record, data.id);
               updateHistoryCount();
               populateFileSelect(data.id);
-            }).catch(err => ui.toast.showToast('클라우드 불러오기 오류: ' + err.message, 'err'));
+            // DF-045: 전환·종료 뒤 늦은 실패 알림도 현재 문맥에 적용하지 않습니다.
+            }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('클라우드 불러오기 오류: ' + err.message, 'err'); });
           } else {
             ui.toast.showToast('저장 레코드를 찾을 수 없습니다 (클라우드 미연동).', 'err');
           }
         }
-      }).catch(err => ui.toast.showToast('불러오기 오류: ' + err.message, 'err'));
+      // DF-045: 캐시 읽기 실패에도 성공 응답과 동일한 문맥 검사를 적용합니다.
+      }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('불러오기 오류: ' + err.message, 'err'); });
     }
 
     function warnIfSummaryChanged(saved) {

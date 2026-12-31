@@ -60,7 +60,7 @@ macOS에서는 프로젝트 폴더의 **`로컬 프로그램 시작.command`를 
 업무·상태·서비스 모듈은 브라우저나 DB 없이 Node.js 22 이상에서 검증할 수 있습니다. 서비스 시험은 가상 포트만 사용합니다.
 
 ```sh
-node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs tests/integration.test.mjs
+node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs tests/schedule.test.mjs tests/management.test.mjs tests/content.test.mjs tests/integration.test.mjs tests/request-context.test.mjs
 ```
 
 <!-- PE-017: 삭제된 app.js 실행·미완료 단계라는 과거 설명을 최종 모듈 구조로 정정. -->
