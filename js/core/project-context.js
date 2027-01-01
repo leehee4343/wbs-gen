@@ -31,7 +31,7 @@ export function createProjectContext({ document, window, state, services, domain
           .sort((a, b) => b.wbsDate.localeCompare(a.wbsDate))[0];
         if (latest) getWorkflow().restoreAnalysis(latest.id);
         else goToStart();
-      }).catch(() => { if (state.isCurrent(request)) goToStart(); });
+      }).catch(error => { if (state.isCurrent(request)) { ui.toast.showToast('DB 분석 목록 조회 오류: ' + error.message, 'err'); goToStart(); } });
     }
 
     function updateProjectUI() {

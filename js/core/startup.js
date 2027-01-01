@@ -2,7 +2,8 @@
 export function createStartupCoordinator({ window, state, services, domain, ui, workflow, project, getFeatures }) {
  function start() {
     const startupRequest = state.beginRequest('startup');
-    return services.cache.initGenDB().then(() => {
+    // DF-048: 브라우저 캐시가 차단되어도 DB 업무를 시작할 수 있습니다.
+    return services.cache.initGenDB().catch(() => {}).then(() => {
       if (!state.isCurrent(startupRequest)) return;
       getFeatures().management.upload.updateSupabaseStatus();
       getFeatures().management.upload.initSupabaseEvents();
@@ -33,7 +34,7 @@ export function createStartupCoordinator({ window, state, services, domain, ui, 
               })[0];
             if (latest) workflow.restoreAnalysis(latest.id);
             else project.goToStart();
-          }).catch(() => { if (state.isCurrent(request)) project.goToStart(); });
+          }).catch(error => { if (state.isCurrent(request)) { ui.toast.showToast('DB 분석 목록 조회 오류: ' + error.message, 'err'); project.goToStart(); } });
         };
 
         if (initId && client) {

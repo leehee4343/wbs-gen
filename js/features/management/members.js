@@ -109,7 +109,7 @@ function renderMemberImportOptions() {
     select.innerHTML = `<option value="">${hasCandidates ? '다른 프로젝트의 구성원 선택' : '불러올 다른 프로젝트 구성원이 없습니다'}</option>`
       + _memberImportCandidates.map((m, i) => `<option value="${i}">${esc(m.name)}${m.title ? ' ' + esc(m.title) : ''} · ${esc(m.email)}</option>`).join('');
     select.disabled = !hasCandidates;
-  }).catch(err => console.error('구성원 불러오기 목록 조회 실패:', err));
+  }).catch(err => { if (lifetime.isCurrent(token) && WbsState.isCurrent(request)) showToast('구성원 불러오기 조회 오류: ' + err.message, 'err'); });
 }
 
 function applyMemberImport(index) {
@@ -253,7 +253,13 @@ function renderMembersPage() {
     const currentCount = everyone.filter(m => m.project_id === (state.getSnapshot().project?.id ?? null)).length;
     if (navBadge) { navBadge.textContent = currentCount; navBadge.hidden = !(currentCount > 0); }
     renderMemberTable();
-  }).catch(err => console.error('구성원 목록 조회 실패:', err));
+  }).catch(err => {
+    if (!lifetime.isCurrent(token) || !WbsState.isCurrent(request) || version !== memberRenderVersion) return;
+    _memberRows = []; // DF-048: 조회 실패 뒤 이전 목록을 업무 데이터로 사용하지 않습니다.
+    const badge = document.getElementById('navCountMembers'); if (badge) badge.hidden = true;
+    document.getElementById('memberTableBody').innerHTML = '<tr><td colspan="8" class="table-empty">DB에서 구성원 목록을 조회하지 못했습니다. 연결 상태를 확인하고 다시 조회하세요.</td></tr>';
+    showToast('구성원 목록 조회 오류: ' + err.message, 'err');
+  });
 }
 
 function renderMemberTable() {

@@ -14,7 +14,7 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
             const rec = all.find(r => r.wbsDate === d);
             return `<option value="${rec.id}"${rec.id === activeId ? ' selected' : ''}>${domain.date.fmtDot(d)}</option>`;
           }).join('');
-      });
+      }).catch(err => { if (state.isCurrent(request)) { const sel = document.getElementById('fileSelect'); if (sel) sel.innerHTML = '<option value="">날짜 조회 실패</option>'; ui.toast.showToast('DB 분석 목록 조회 오류: ' + err.message, 'err'); } });
     }
 
     function onFileSelectChange(idStr) {
@@ -34,7 +34,7 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
         } else {
           badge.hidden = true;
         }
-      });
+      }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('DB 분석 건수 조회 오류: ' + err.message, 'err'); });
     }
 
     function updateUrlParam(id) {
@@ -49,45 +49,26 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
 
     function restoreAnalysis(id) {
       const request = state.beginRequest('analysis-input');
-      services.cache.genDbGet(id).then(r => {
+      // DF-048: 캐시 존재 여부와 무관하게 DB의 최신 레코드를 조회합니다.
+      if (!services.supabase.getSupabaseClient()) {
+        ui.toast.showToast('DB 연결이 필요합니다. 연결 설정과 네트워크를 확인한 뒤 다시 시도하세요.', 'err');
+        return;
+      }
+      return services.analyses.getCloudRecord(id).then(({ data, error }) => {
         if (!state.isCurrent(request)) return;
-        if (r && r.tasks) {
-          // 프로젝트를 빠르게 전환한 뒤 뒤늦게 도착한 호출이 다른 프로젝트 화면에 이전 프로젝트 데이터를 덮어쓰지 않도록 함(DF-034)
-          if (state.getSnapshot().project && r.project_id != null && r.project_id !== state.getSnapshot().project.id) {
-            updateUrlParam(null);
-            getProject().goToStart();
-            return;
-          }
-          loadAnalysisRecord(r, id);
-        } else {
-          const client = services.supabase.getSupabaseClient();
-          if (client) {
-            ui.toast.showToast('클라우드에서 데이터를 불러오는 중...', 'info');
-            services.analyses.getCloudRecord(id).then(({ data, error }) => {
-              if (!state.isCurrent(request)) return;
-              if (error) throw error;
-              if (!data) { ui.toast.showToast('저장 레코드를 찾을 수 없습니다.', 'err'); return; }
-              if (state.getSnapshot().project && data.project_id !== state.getSnapshot().project.id) {
-                updateUrlParam(null);
-                getProject().goToStart();
-                return;
-              }
-              const fileData = data.file_data ? services.analyses.base64ToArrayBuffer(data.file_data) : null;
-              const record = {
-                id: data.id, savedAt: data.saved_at, wbsDate: data.wbs_date,
-                fileName: data.file_name, fileData, tasks: data.tasks, summary: data.summary
-              };
-              services.cache.genDbUpdate(data.id, record).catch(() => {});
-              loadAnalysisRecord(record, data.id);
-              updateHistoryCount();
-              populateFileSelect(data.id);
-            // DF-045: 전환·종료 뒤 늦은 실패 알림도 현재 문맥에 적용하지 않습니다.
-            }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('클라우드 불러오기 오류: ' + err.message, 'err'); });
-          } else {
-            ui.toast.showToast('저장 레코드를 찾을 수 없습니다 (클라우드 미연동).', 'err');
-          }
+        if (error) throw error;
+        if (!data) { ui.toast.showToast('저장 레코드를 찾을 수 없습니다.', 'err'); return; }
+        if (state.getSnapshot().project && data.project_id !== state.getSnapshot().project.id) {
+          updateUrlParam(null); getProject().goToStart(); return;
         }
-      // DF-045: 캐시 읽기 실패에도 성공 응답과 동일한 문맥 검사를 적용합니다.
+        const record = {
+          id: data.id, project_id: data.project_id, savedAt: data.saved_at, wbsDate: data.wbs_date,
+          fileName: data.file_name, fileData: data.file_data ? services.analyses.base64ToArrayBuffer(data.file_data) : null,
+          tasks: data.tasks, summary: data.summary, localOnly: false
+        };
+        Promise.resolve().then(() => services.cache.genDbUpdate(data.id, record)).catch(() => {});
+        loadAnalysisRecord(record, data.id);
+        updateHistoryCount(); populateFileSelect(data.id);
       }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('불러오기 오류: ' + err.message, 'err'); });
     }
 
@@ -106,6 +87,8 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
     }
 
     function loadAnalysisRecord(r, id) {
+      // DF-048: 이전 브라우저 전용 자료는 DB 저장 완료로 취급하지 않습니다.
+      if (r.localOnly) { ui.toast.showToast('브라우저 전용 분석은 원본 파일을 다시 업로드해 DB에 저장하세요.', 'err'); return; }
       let tasks = r.tasks;
       // 예전 버전에서 저장된 분석 결과는 계획 시트의 완료값을 들고 있을 수 있습니다.
       // 원본 엑셀 데이터가 있으면 다시 파싱해 완료 여부를 실적 시트 기준으로 보정합니다.
@@ -120,37 +103,27 @@ export function createAnalysisWorkflow({ document, window, state, services, doma
       }
 
       state.setAnalysis({ tasks, sourceName: r.fileName, fileBuffer: r.fileData,
-        baseline: domain.date.startOfDay(domain.date.parseDate(r.wbsDate)), analysisId: r.localOnly ? null : id });
+        baseline: domain.date.startOfDay(domain.date.parseDate(r.wbsDate)), analysisId: id });
       getFeatures().schedule.tree.initFilters();
       getFeatures().schedule.renderAll();
       document.getElementById('saveBar').classList.remove('visible');   // 이미 저장된 결과를 불러온 것이므로 최종 저장 안내를 띄우지 않음(DF-023)
       ui.toast.showToast(`"${r.fileName}" (기준일 ${domain.date.fmtDot(r.wbsDate)})을 불러왔습니다.`, 'ok');
       warnIfSummaryChanged(r.summary);
-      updateUrlParam(r.localOnly ? null : id);   // 브라우저에만 저장된 결과는 공유 링크를 만들지 않음(IR-14)
+      updateUrlParam(id);   // DF-048: DB에서 확인한 분석에만 공유 ID를 부여합니다.
       if (!ui.router.openStartRoute()) ui.auth.requireAuth('p-dash');
     }
 
     function downloadAnalysisFile(id) {
       const request = state.beginRequest('analysis-download');
-      services.cache.genDbGet(id).then(r => {
+      // DF-048: 파일 원본도 DB에서 받아 삭제·갱신된 데이터를 캐시로 되살리지 않습니다.
+      if (!services.supabase.getSupabaseClient()) {
+        ui.toast.showToast('DB 연결이 필요합니다. 연결 설정과 네트워크를 확인한 뒤 다시 시도하세요.', 'err'); return;
+      }
+      return services.analyses.getCloudFile(id).then(({ data, error }) => {
         if (!state.isCurrent(request)) return;
-        if (r && r.fileData) {
-          triggerFileDownload(r.fileName, r.fileData);
-        } else {
-          const client = services.supabase.getSupabaseClient();
-          if (client) {
-            ui.toast.showToast('클라우드에서 파일 데이터를 가져오는 중...', 'info');
-            services.analyses.getCloudFile(id)
-              .then(({ data, error }) => {
-                if (!state.isCurrent(request)) return;
-                if (error) throw error;
-                if (!data || !data.file_data) { ui.toast.showToast('저장된 파일 데이터가 없습니다.', 'err'); return; }
-                triggerFileDownload(data.file_name, services.analyses.base64ToArrayBuffer(data.file_data));
-              }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('다운로드 오류: ' + err.message, 'err'); });
-          } else {
-            ui.toast.showToast('저장된 파일 데이터가 없습니다.', 'err');
-          }
-        }
+        if (error) throw error;
+        if (!data?.file_data) { ui.toast.showToast('저장된 파일 데이터가 없습니다.', 'err'); return; }
+        triggerFileDownload(data.file_name, services.analyses.base64ToArrayBuffer(data.file_data));
       }).catch(err => { if (state.isCurrent(request)) ui.toast.showToast('다운로드 오류: ' + err.message, 'err'); });
     }
 

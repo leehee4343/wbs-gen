@@ -77,6 +77,10 @@ export function createHistoryScreen({ root, state, services, shared, ui, actions
       });
       html += '</div>';
       container.innerHTML = html;
+    }).catch(error => { // DF-048: DB 실패와 실제 빈 목록을 구분합니다.
+      if (!active || renderVersion !== historyRenderVersion || !state.isCurrent(request)) return;
+      container.textContent = 'DB에서 분석 결과를 조회하지 못했습니다. 연결 상태를 확인하고 다시 조회하세요.';
+      ui.toast.showToast('분석 결과 조회 오류: ' + error.message, 'err');
     });
   }
 

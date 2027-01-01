@@ -20,7 +20,6 @@ export function createUploadScreen({ browserDocument, window, state, services, d
   const fmt = (...args) => actions.fmt(...args);
   const fmtDot = (...args) => actions.fmtDot(...args);
   const genDbDelete = (...args) => actions.genDbDelete(...args);
-  const genDbGetAll = (...args) => actions.genDbGetAll(...args);
   const getCombinedHistoryList = (...args) => actions.getCombinedHistoryList(...args);
   const getSupabaseClient = (...args) => actions.getSupabaseClient(...args);
   const getSupabaseConfig = (...args) => actions.getSupabaseConfig(...args);
@@ -94,7 +93,7 @@ function renderUploadHistory() {
   const request = WbsState.beginRequest('upload-history');
   const version = ++uploadHistoryRenderVersion;
   const tbody = document.getElementById('uploadHistoryBody');
-  getCombinedHistoryList().catch(err => { console.error('업로드 목록 조회 실패:', err); return []; }).then(all => {
+  getCombinedHistoryList().then(all => {
     if (!lifetime.isCurrent(token) || !WbsState.isCurrent(request)) return;
     if (version !== uploadHistoryRenderVersion) return;
     const projectId = state.getSnapshot().project?.id ?? null;
@@ -113,6 +112,10 @@ function renderUploadHistory() {
       tbody.innerHTML = rows.length ? listSlice('uploads', rows).join('') : '<tr><td colspan="5" class="table-empty">업로드한 이력이 없습니다.</td></tr>';
     };
     draw();
+  }).catch(err => {
+    if (!lifetime.isCurrent(token) || !WbsState.isCurrent(request) || version !== uploadHistoryRenderVersion) return;
+    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">DB에서 업로드 이력을 조회하지 못했습니다. 연결 상태를 확인하고 다시 조회하세요.</td></tr>';
+    showToast('업로드 목록 조회 오류: ' + err.message, 'err');
   });
 }
 
@@ -203,21 +206,20 @@ async function saveCurrentAnalysis() {
   const dialogVersion = _uploadDialogVersion;
   const projectId = state.getSnapshot().project.id;
   const request = WbsState.beginRequest('analysis-save', { analysis: true, auth: true });
-  const cloudRequested = !!getSupabaseClient();
   try {
-    const all = cloudRequested ? await WbsServices.analyses.getCombinedHistoryList(projectId) : await genDbGetAll();
+    // DF-048: DB 연결·조회·저장 실패 시 입력을 유지하고 로컬 저장으로 대체하지 않습니다.
+    const all = await WbsServices.analyses.getCombinedHistoryList(projectId);
     if (!WbsState.isCurrent(request)) return;
-    const existing = all.find(r => r.fileName === record.fileName && (cloudRequested || (r.project_id ?? null) === projectId));
+    const existing = all.find(r => r.fileName === record.fileName);
     if (existing && !(await confirmDialog(`같은 파일이 이미 등록되어 있습니다.\n업데이트 됩니다. 계속 진행하시겠습니까?`, { title: '업데이트 확인', okLabel: '업데이트' }))) return;
     if (!WbsState.isCurrent(request)) return;
-    if (cloudRequested) showToast('클라우드에 저장하는 중...', 'info');
-    const result = await WbsServices.analyses.saveFinal(record, projectId, existing ? existing.id : null, cloudRequested);
+    showToast('DB에 저장하는 중...', 'info');
+    const result = await WbsServices.analyses.saveFinal(record, projectId, existing ? existing.id : null);
     if (!WbsState.isCurrent(request)) return;
-    if (result.cloudError) showToast('클라우드 저장 실패 — 브라우저에만 저장됨: ' + result.cloudError.message, 'err');
-    else showToast(result.localOnly ? '이 브라우저에 저장되었습니다. (클라우드 미연동)' : '클라우드에 저장되었습니다.', 'ok');
+    showToast('DB에 저장되었습니다.', 'ok');
     updateHistoryCount(); populateFileSelect(result.id); renderHistoryPage();
-    updateUrlParam(result.localOnly ? null : result.id);
-    if (!result.cloudError && dialogVersion === _uploadDialogVersion) closeUploadDialog();
+    updateUrlParam(result.id);
+    if (dialogVersion === _uploadDialogVersion) closeUploadDialog();
   } catch (err) {
     if (WbsState.isCurrent(request)) showToast('저장 오류: ' + err.message, 'err');
   }
@@ -318,7 +320,8 @@ function initSupabaseEvents(signal) {
 
 async function deleteAnalysis(id) {
   if (blockIfInactive('비활성 프로젝트는 읽기 전용이라 저장 결과를 삭제할 수 없습니다.')) return;
-  const all = await getCombinedHistoryList();
+  const all = await getCombinedHistoryList().catch(err => { showToast('업로드 목록 조회 오류: ' + err.message, 'err'); return null; });
+  if (!all) return;
   const r = all.find(x => x.id === id);
   const label = r ? `"${r.fileName}" (기준일 ${fmtDot(r.wbsDate)})` : `ID ${id}번 결과`;
   if (!(await confirmDialog(`${label}의 저장 결과를 삭제하면 복구할 수 없습니다. 삭제하시겠습니까?`, { title: '업로드 파일 삭제', okLabel: '삭제', okClass: 'btn-delete' }))) return;
@@ -327,6 +330,7 @@ async function deleteAnalysis(id) {
 
 function doDeleteAnalysis(id, fileName) {
   const client = getSupabaseClient();
+  if (!client) { showToast('DB 연결이 필요합니다. 연결 설정과 네트워크를 확인한 뒤 다시 시도하세요.', 'err'); return; }
   const doDelete = () => {
     genDbDelete(id).catch(() => {});
     // 지금 주소의 ?id=가 삭제한 결과면 주소에서 지움 — 새로고침 때 없는 결과로 접속하지 않게(IR-14)
@@ -343,8 +347,6 @@ function doDeleteAnalysis(id, fileName) {
     WbsServices.analyses.remove(id)
       .then(({ error }) => { if (error) throw error; doDelete(); })
       .catch(err => showToast('클라우드 삭제 오류: ' + err.message, 'err'));
-  } else {
-    doDelete();
   }
 }
 
