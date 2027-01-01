@@ -51,7 +51,7 @@
 
 ### 로컬 테스트
 
-프로젝트 수행연도 저장 시 `year` 컬럼 오류가 나면 DB에 연도 추가가 반영되지 않은 상태입니다. 관리자가 Supabase SQL Editor에서 `sql/migrate_project_year.sql`을 적용한 뒤 저장을 다시 시도합니다(DF-047). 이 SQL은 `wbs_gen.wbs_gen_projects`에 nullable 정수 컬럼과 인덱스를 추가하고 API 스키마를 갱신합니다. 기존 프로젝트 값은 자동으로 채우거나 변경하지 않습니다. 운영 DB 적용은 별도 승인이 필요합니다.
+프로젝트 수행연도 저장 시 `year` 컬럼 오류가 나면 해당 DB에 연도 추가가 반영되지 않은 상태입니다. 관리자가 Supabase SQL Editor에서 `sql/migrate_project_year.sql`을 적용한 뒤 저장을 다시 시도합니다(DF-047). 이 SQL은 `wbs_gen.wbs_gen_projects`에 nullable 정수 컬럼과 인덱스를 추가하고 API 스키마를 갱신합니다. 기존 프로젝트 값은 자동으로 채우거나 변경하지 않습니다. 2027-01-01 사용자 승인에 따라 대상 DB에 적용했으며, `[TEST]` 프로젝트에서 연도 등록·수정·null 삭제와 전체 업무 저장·재조회 18항목을 검증했습니다.
 
 macOS에서는 프로젝트 폴더의 **`로컬 프로그램 시작.command`를 더블클릭**합니다. Python 3으로 로컬 서버를 실행하고 기본 브라우저에서 `http://localhost:8777/index.html`을 엽니다. 종료하려면 실행된 터미널에서 `Ctrl+C`를 누릅니다.
 
