@@ -24,6 +24,7 @@ create index if not exists wbs_gen_projects_is_active_idx on wbs_gen.wbs_gen_pro
 -- 1-2. 프로젝트 수행 연도(기간과 별개로 입력 — 기간 미입력 상태에서도 연도만 관리할 수 있도록)
 alter table wbs_gen.wbs_gen_projects add column if not exists year integer;
 create index if not exists wbs_gen_projects_year_idx on wbs_gen.wbs_gen_projects (year);
+-- DF-047: 기존 설치의 연도 누락 오류는 전체 설치 대신 sql/migrate_project_year.sql로 보완합니다.
 
 -- 2. 프로젝트별 구성원
 create table if not exists wbs_gen.wbs_gen_members (

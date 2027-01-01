@@ -169,9 +169,8 @@ function saveProjForm() {
   }
   const editId = document.getElementById('pfEditId').value;
   const record = { name, start_date: startDate, end_date: endDate };
-  // year는 값이 있을 때만 payload에 넣는다 — sql/supabase_setup_wbs_gen.sql의 year 컬럼 추가를 아직 실행하지 않은 환경에서도
-  // 연도를 입력하지 않는 한 프로젝트 추가·수정 자체는 계속 동작하게 하기 위함(DF-신규)
-  if (year !== null) record.year = year;
+  // DF-047: 기존 연도를 지운 수정은 null로 저장한다. 컬럼 없는 구형 설치의 빈 값 추가는 유지한다.
+  if (year !== null || (_projFormEditData && Object.hasOwn(_projFormEditData, 'year'))) record.year = year;
   const client = getSupabaseClient();
   if (!client) { showToast('Supabase 연결이 필요합니다.', 'err'); return; }
 
@@ -195,7 +194,10 @@ function saveProjForm() {
     renderProjectList();
   }).catch(err => {
     const msg = err?.message || String(err);
-    if (msg.includes('does not exist') || msg.includes('relation')) {
+    // DF-047: 누락 컬럼/스키마 캐시 오류를 테이블 미존재와 구분하고 입력을 유지한다.
+    if (['PGRST204', '42703'].includes(err?.code) && /\byear\b/.test(msg)) {
+      showToast('수행연도 저장 항목이 DB에 없습니다. 관리자에게 sql/migrate_project_year.sql 적용을 요청하세요. 입력값은 유지됩니다.', 'err');
+    } else if (msg.includes('does not exist') || msg.includes('relation')) {
       showToast('Supabase 테이블이 없습니다. sql/supabase_setup_wbs_gen.sql 을 실행하세요.', 'err');   // 현행 wbs_gen 스키마 생성 파일 안내(DF-028)
     } else {
       showToast('저장 오류: ' + msg, 'err');
