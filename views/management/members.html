@@ -29,39 +29,6 @@
             </div>
           </div>
 
-          <!-- 추가/수정 폼 -->
-          <div class="member-form-panel" id="memberFormPanel">
-            <h4 id="memberFormTitle">구성원 추가</h4>
-            <input type="hidden" id="mfEditId">
-            <input type="hidden" id="mfCreatedAt">
-            <div class="member-form-grid form-table">
-              <div class="mf-group col-full form-row" id="mfImportGroup"><label class="form-row-label" for="mfImport">기존 구성원 불러오기</label><div class="form-row-value">
-                <select id="mfImport" data-management-change="applyMemberImport">
-                  <option value="">다른 프로젝트의 구성원 선택</option>
-                </select>
-              </div></div>
-              <div class="mf-group form-row"><label class="form-row-label" for="mfName">이름<span class="required">*</span></label>
-                <div class="form-row-value"><input type="text" id="mfName" placeholder="홍길동"></div>
-              </div>
-              <div class="mf-group form-row"><label class="form-row-label" for="mfTitle">직책<span class="required">*</span></label>
-                <div class="form-row-value"><input type="text" id="mfTitle" placeholder="예) 부장, 차장, 과장"></div>
-              </div>
-              <div class="mf-group form-row"><label class="form-row-label" for="mfRole">역할<span class="required">*</span></label>
-                <div class="form-row-value"><input type="text" id="mfRole" placeholder="예) PM, PL, 개발, 설계"></div>
-              </div>
-              <div class="mf-group form-row"><label class="form-row-label" for="mfPhone">연락처<span class="required">*</span></label>
-                <div class="form-row-value"><input type="tel" id="mfPhone" inputmode="numeric" placeholder="숫자만 입력 (예: 01012345678)" data-management-format="formatMobile"></div>
-              </div>
-              <div class="mf-group col-full form-row"><label class="form-row-label" for="mfEmail">이메일<span class="required">*</span></label>
-                <div class="form-row-value"><input type="email" id="mfEmail" placeholder="example@company.com"></div>
-              </div>
-            </div>
-            <div class="member-form-actions">
-              <button class="btn btn-critical-primary" type="button" data-management-action="saveMember">저장</button>
-              <button class="btn btn-secondary" type="button" data-management-action="closeMemberForm">취소</button>
-            </div>
-          </div>
-
           <!-- 목록 -->
           <div class="table-wrap">
             <table class="data-table">

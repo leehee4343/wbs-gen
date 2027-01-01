@@ -2,21 +2,13 @@
 .member-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .member-toolbar-left { font-size: 13px; color: var(--text-muted); }
 .member-toolbar-left strong { font-weight: 400; color: var(--primary-blue); font-variant-numeric: tabular-nums; }
-.member-form-panel {
-  display: none;
-  flex-direction: column;
-  gap: var(--content-inner-gap);
-  padding: 16px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
-  background: #fff;
-}
-.member-form-panel.open { display: flex; }
-.member-form-panel h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
+/* UI-18: 구성원·WBS·연동 입력은 공통 크기의 레이어에서 처리한다. */
+.management-form-dialog { max-width: 720px; }
+.management-form-dialog .form-table { flex-shrink: 0; }
+.management-entry-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .member-form-grid { min-width: 0; }
 .mf-group { display: flex; flex-direction: column; gap: 6px; }
 .mf-group[hidden] { display: none; }
-.member-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .member-role-badge { display: inline-flex; padding: 3px 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 400; background: var(--info-bg); color: var(--info); border: 1px solid #bae6fd; }
 .member-actions { display: flex; justify-content: center; gap: 8px; white-space: nowrap; }
 .member-actions .btn-row + .btn-row { margin-left: 0; }
@@ -123,3 +115,4 @@ select.select-per-page { width: auto; min-width: 104px; height: 38px; }
 .mail-actions-note { font-size: 13px; color: var(--text-muted); }
 .mail-actions-right { display: flex; gap: 8px; }
 
+.management-form-dialog .modal-footer [hidden] { display: none; }

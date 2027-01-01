@@ -13,6 +13,10 @@ export function createProjectContext({ document, window, state, services, domain
       updateProjectUI();
       getFeatures().management.projects.closeProjSwitchModal();
       getFeatures().management.projects.closeProjAddForm();
+      // UI-18: 프로젝트가 바뀌면 이전 구성원·WBS·연동 입력 레이어를 닫는다.
+      getFeatures().management.members.closeMemberForm();
+      getFeatures().management.upload.closeUploadDialog();
+      getFeatures().management.upload.closeSupabaseDialog();
       // 분석 초기화는 state.selectProject에서 한 번에 처리합니다.
       // 이전 프로젝트의 파일 정보가 저장 바에 남지 않게 숨김(IR-11)
       document.getElementById('saveBar').classList.remove('visible');

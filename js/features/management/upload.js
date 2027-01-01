@@ -1,14 +1,17 @@
 // COR-003 6단계: WBS 업데이트 화면의 상태·업무 이벤트·렌더 구현. 서비스·공통 작업 포트를 주입합니다.
 import { createFeatureLifetime, waitForFeatureTask } from '../../core/feature-lifetime.js';
-import { createFeatureDom, bindFeatureEvents, toggleFeaturePanel } from '../../ui/feature-dom.js';
+import { createFeatureDom, bindFeatureEvents } from '../../ui/feature-dom.js';
 export function createUploadScreen({ browserDocument, window, state, services, domain, ui, actions }) {
-  const roots = ["p-upload"] .map(id => browserDocument.getElementById(id));
+  const roots = ["p-upload", "wbsUploadOverlay", "sbPanel"] .map(id => browserDocument.getElementById(id));
   const document = createFeatureDom({ document: browserDocument, roots, sharedIds: ["fileSelect"] });
   const lifetime = createFeatureLifetime({ state, scope: 'management-upload', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
   const location = window.location;
   const _uploadSession = [];   // 아직 DB에 없는 건만 화면에 남김(저장되면 DB 행으로 대체)
   let uploadHistoryRenderVersion = 0;
+  let _uploadReturnFocus = null, _supabaseReturnFocus = null;
+  let _uploadDialogVersion = 0, _supabaseDialogVersion = 0;
+  const setModalOpen = (...args) => actions.setModalOpen(...args);
   const blockIfInactive = (...args) => actions.blockIfInactive(...args);
   const calcActualRate = (...args) => actions.calcActualRate(...args);
   const calcPlanRate = (...args) => actions.calcPlanRate(...args);
@@ -34,9 +37,46 @@ export function createUploadScreen({ browserDocument, window, state, services, d
   const taskStatus = (...args) => actions.taskStatus(...args);
   const updateHistoryCount = (...args) => actions.updateHistoryCount(...args);
   const updateUrlParam = (...args) => actions.updateUrlParam(...args);
-  function toggleSettingsPanel(panelId) { toggleFeaturePanel(document.getElementById(panelId)); }
+  function toggleSettingsPanel(panelId) {
+    if (panelId !== 'sbPanel') return;
+    if (document.getElementById('sbPanel').classList.contains('open')) closeSupabaseDialog();
+    else openSupabaseDialog();
+  }
+  // UI-18: 파일 입력·최종 저장과 연동 설정은 각각 별도 레이어로 제공한다.
+  function openUploadDialog() {
+    const overlay = document.getElementById('wbsUploadOverlay');
+    if (!overlay.classList.contains('open')) _uploadReturnFocus = browserDocument.activeElement;
+    _uploadDialogVersion++;
+    document.getElementById('btnSaveFinal').hidden = !document.getElementById('saveBar').classList.contains('visible');
+    setModalOpen(overlay, true);
+    document.getElementById('uploadZone').focus();
+  }
+  function closeUploadDialog() {
+    _uploadDialogVersion++;
+    lifetime.begin('file');
+    readers.forEach(reader => { if (reader.readyState === 1) reader.abort(); }); readers.clear();
+    const overlay = document.getElementById('wbsUploadOverlay'), restore = overlay.classList.contains('open');
+    setModalOpen(overlay, false);
+    if (restore && _uploadReturnFocus?.isConnected && _uploadReturnFocus.getClientRects().length) _uploadReturnFocus.focus();
+    _uploadReturnFocus = null;
+  }
+  function openSupabaseDialog() {
+    const overlay = document.getElementById('sbPanel');
+    if (!overlay.classList.contains('open')) _supabaseReturnFocus = browserDocument.activeElement;
+    _supabaseDialogVersion++;
+    updateSupabaseStatus();
+    setModalOpen(overlay, true);
+    document.getElementById('sbUrl').focus();
+  }
+  function closeSupabaseDialog() {
+    _supabaseDialogVersion++;
+    const overlay = document.getElementById('sbPanel'), restore = overlay.classList.contains('open');
+    setModalOpen(overlay, false);
+    if (restore && _supabaseReturnFocus?.isConnected && _supabaseReturnFocus.getClientRects().length) _supabaseReturnFocus.focus();
+    _supabaseReturnFocus = null;
+  }
   const readers = new Set();
-  function leave() { lifetime.leave(); uploadHistoryRenderVersion++; readers.forEach(reader => { if (reader.readyState === 1) reader.abort(); }); readers.clear(); }
+  function leave() { closeUploadDialog(); closeSupabaseDialog(); lifetime.leave(); uploadHistoryRenderVersion++; readers.forEach(reader => { if (reader.readyState === 1) reader.abort(); }); readers.clear(); }
 
 function addUploadHistory(filename, count, ok) {
   _uploadSession.unshift({ fileName: filename, count, ok, at: Date.now(), projectId: state.getSnapshot().project?.id ?? null });
@@ -130,6 +170,7 @@ function showSaveBar(fileName, wbsDate, taskCount) {
   document.getElementById('saveBarTitle').textContent = `"${fileName}" — ${taskCount}건 인식, 기준일 ${fmtDot(wbsDate)}`;
   document.getElementById('saveBarSub').textContent = '분석 결과를 확인한 후 최종 저장하면 조회 메뉴에서 다시 불러올 수 있습니다.';
   bar.classList.add('visible');
+  document.getElementById('btnSaveFinal').hidden = false;
 }
 
 async function saveCurrentAnalysis() {
@@ -159,6 +200,7 @@ async function saveCurrentAnalysis() {
     }
   };
 
+  const dialogVersion = _uploadDialogVersion;
   const projectId = state.getSnapshot().project.id;
   const request = WbsState.beginRequest('analysis-save', { analysis: true, auth: true });
   const cloudRequested = !!getSupabaseClient();
@@ -175,6 +217,7 @@ async function saveCurrentAnalysis() {
     else showToast(result.localOnly ? '이 브라우저에 저장되었습니다. (클라우드 미연동)' : '클라우드에 저장되었습니다.', 'ok');
     updateHistoryCount(); populateFileSelect(result.id); renderHistoryPage();
     updateUrlParam(result.localOnly ? null : result.id);
+    if (!result.cloudError && dialogVersion === _uploadDialogVersion) closeUploadDialog();
   } catch (err) {
     if (WbsState.isCurrent(request)) showToast('저장 오류: ' + err.message, 'err');
   }
@@ -209,6 +252,7 @@ function initSupabaseEvents(signal) {
   if (btnSave) {
     btnSave.addEventListener('click', () => {
       const token = lifetime.begin('connection');
+      const dialogVersion = _supabaseDialogVersion;
       const url = document.getElementById('sbUrl').value.trim();
       const key = document.getElementById('sbKey').value.trim();
       
@@ -240,6 +284,7 @@ function initSupabaseEvents(signal) {
             updateHistoryCount();
             populateFileSelect();
             renderHistoryPage();
+            if (dialogVersion === _supabaseDialogVersion) closeSupabaseDialog();
           }
         }).catch(err => {
           if (!lifetime.isCurrent(token)) return;
@@ -303,8 +348,8 @@ function doDeleteAnalysis(id, fileName) {
   }
 }
 
-  const handlers = { addUploadHistory, fmtDateTime, uploadHistoryRow, renderUploadHistory, handleFile, showSaveBar, saveCurrentAnalysis, updateSupabaseStatus, initSupabaseEvents, deleteAnalysis, doDeleteAnalysis, toggleSettingsPanel };
-  function bind({ signal }) { bindFeatureEvents({ roots: [roots[0]], handlers, signal });
+  const handlers = { addUploadHistory, fmtDateTime, uploadHistoryRow, renderUploadHistory, handleFile, showSaveBar, saveCurrentAnalysis, updateSupabaseStatus, initSupabaseEvents, deleteAnalysis, doDeleteAnalysis, toggleSettingsPanel, openUploadDialog, closeUploadDialog, openSupabaseDialog, closeSupabaseDialog };
+  function bind({ signal }) { bindFeatureEvents({ roots, handlers, signal });
     initSupabaseEvents(signal);
     const zone = document.getElementById('uploadZone'), input = document.getElementById('fileInput');
     zone.addEventListener('click', () => input.click(), { signal });

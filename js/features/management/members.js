@@ -2,7 +2,7 @@
 import { createFeatureLifetime } from '../../core/feature-lifetime.js';
 import { createFeatureDom, bindFeatureEvents } from '../../ui/feature-dom.js';
 export function createMembersScreen({ browserDocument, window, state, services, domain, ui, actions }) {
-  const roots = ["p-members"] .map(id => browserDocument.getElementById(id));
+  const roots = ["p-members", "memberFormPanel"] .map(id => browserDocument.getElementById(id));
   const document = createFeatureDom({ document: browserDocument, roots, sharedIds: ["navCountMembers"] });
   const lifetime = createFeatureLifetime({ state, scope: 'management-members', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
@@ -13,6 +13,9 @@ export function createMembersScreen({ browserDocument, window, state, services, 
   let _memberFilterProject = null;
   let _memberKeyword = '';
   let memberRenderVersion = 0;
+  let _memberReturnFocus = null;
+  let _memberFormVersion = 0;
+  const setModalOpen = (...args) => actions.setModalOpen(...args);
   const confirmDialog = (...args) => actions.confirmDialog(...args);
   const esc = (...args) => actions.esc(...args);
   const isValidEmail = (...args) => actions.isValidEmail(...args);
@@ -30,7 +33,7 @@ export function createMembersScreen({ browserDocument, window, state, services, 
   const renderListControls = (...args) => actions.renderListControls(...args);
   const resetListPage = (...args) => actions.resetListPage(...args);
   const showToast = (...args) => actions.showToast(...args);
-  function leave() { lifetime.leave(); memberRenderVersion++; }
+  function leave() { closeMemberForm(); lifetime.leave(); memberRenderVersion++; }
 
 function projectIsActive(projectId) {
   if (projectId == null) return true;
@@ -45,6 +48,9 @@ function formatMobile(value) { return WbsDomain.validation.formatMobile(value); 
 
 function toggleMemberForm(editData) {
   const panel = document.getElementById('memberFormPanel');
+  // UI-18: 목록을 확장하지 않는 구성원 입력 레이어.
+  if (!panel.classList.contains('open')) _memberReturnFocus = browserDocument.activeElement;
+  _memberFormVersion++;
   if (editData) {
     document.getElementById('memberFormTitle').textContent = '구성원 수정';
     document.getElementById('mfEditId').value = editData.id;
@@ -55,8 +61,8 @@ function toggleMemberForm(editData) {
     document.getElementById('mfPhone').value = formatMobile(editData.phone);
     document.getElementById('mfTitle').value = editData.title || '';
     setMemberImportVisible(false);
-    panel.classList.add('open');
-    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setModalOpen(panel, true);
+    document.getElementById('mfName').focus();
   } else {
     if (panel.classList.contains('open')) {
       closeMemberForm();
@@ -73,7 +79,7 @@ function toggleMemberForm(editData) {
       document.getElementById('mfTitle').value = '';
       setMemberImportVisible(true);
       renderMemberImportOptions();
-      panel.classList.add('open');
+      setModalOpen(panel, true);
       document.getElementById('mfName').focus();
     }
   }
@@ -119,7 +125,12 @@ function applyMemberImport(index) {
 
 function closeMemberForm() {
   lifetime.begin('import');
-  document.getElementById('memberFormPanel').classList.remove('open');
+  _memberFormVersion++;
+  const panel = document.getElementById('memberFormPanel');
+  const restore = panel.classList.contains('open');
+  setModalOpen(panel, false);
+  if (restore && _memberReturnFocus?.isConnected && _memberReturnFocus.getClientRects().length) _memberReturnFocus.focus();
+  _memberReturnFocus = null;
 }
 
 function saveMember() {
@@ -170,10 +181,11 @@ function saveMember() {
     createdAt
   };
 
+  const formVersion = _memberFormVersion;
   const promise = editId ? mdbPut(Number(editId), rec) : mdbAdd(rec);
   promise.then(() => {
     showToast(editId ? `"${name}" 정보가 수정되었습니다.` : `"${name}" 구성원이 추가되었습니다.`, 'ok');
-    closeMemberForm();
+    if (formVersion === _memberFormVersion) closeMemberForm();
     renderMembersPage();
   }).catch(err => showToast('저장 오류: ' + err.message, 'err'));
 }
@@ -295,6 +307,6 @@ function renderMemberTable() {
 }
 
   const handlers = { projectIsActive, isValidMobile, formatMobile, toggleMemberForm, setMemberImportVisible, renderMemberImportOptions, applyMemberImport, closeMemberForm, saveMember, editMember, deleteMember, memberProjectName, resetMemberFilter, onMemberSearchClick, onMemberResetClick, renderMembersPage, renderMemberTable, mdbPut };
-  function bind({ signal }) { bindFeatureEvents({ roots: [roots[0]], handlers, signal }); }
+  function bind({ signal }) { bindFeatureEvents({ roots, handlers, signal }); }
   return { ...handlers, bind, leave };
 }
