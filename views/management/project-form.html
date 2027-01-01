@@ -1,0 +1,36 @@
+<div id="projAddForm" class="modal-backdrop" data-management-backdrop="closeProjAddForm" role="dialog" aria-modal="true" aria-labelledby="projAddFormTitle" aria-hidden="true">
+  <div class="modal-dialog project-form-dialog">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projAddFormTitle">새 프로젝트 추가</h2>
+      <button class="modal-close" type="button" data-management-action="closeProjAddForm" aria-label="닫기">&times;</button>
+    </div>
+    <div class="modal-body">
+            <input type="hidden" id="pfEditId">
+            <div class="proj-form-grid form-table">
+              <div class="pf-group col-full form-row"><label class="form-row-label" for="pfName">프로젝트명<span class="required">*</span></label>
+                <div class="form-row-value"><input type="text" id="pfName" placeholder="예) PMS·SRM 재구축 용역" data-management-enter="saveProjForm"></div>
+              </div>
+              <div class="pf-group form-row"><label class="form-row-label" for="pfYear">수행연도 <span class="optional">(선택)</span></label>
+                <div class="form-row-value"><input type="number" id="pfYear" inputmode="numeric" placeholder="예) 2026" min="2000" max="2099" step="1"></div>
+              </div>
+              <div class="pf-group form-row"><label class="form-row-label" for="pfStartDate">시작일 <span class="optional">(선택)</span></label>
+                <div class="form-row-value"><input type="date" id="pfStartDate"></div>
+              </div>
+              <div class="pf-group form-row"><label class="form-row-label" for="pfEndDate">종료일 <span class="optional">(선택)</span></label>
+                <div class="form-row-value"><input type="date" id="pfEndDate"></div>
+              </div>
+            <div class="form-row" id="pfStatusRow" hidden>
+              <span class="form-row-label">상태</span>
+              <div class="form-row-value form-row-inline">
+              <span class="badge-success" id="pfStatusBadge">활성</span>
+              <button class="btn btn-secondary" type="button" id="pfToggleStatusBtn" data-management-action="onProjFormToggleStatus">비활성화</button>
+              </div>
+            </div>
+            </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" data-management-action="closeProjAddForm">취소</button>
+      <button class="btn btn-critical-primary" type="button" data-management-action="saveProjForm">저장</button>
+    </div>
+  </div>
+</div>

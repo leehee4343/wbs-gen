@@ -10,7 +10,7 @@
 - 공통 상태: `js/core/app-state.js`에서 선택 프로젝트·분석·인증과 비동기 요청 문맥 관리. 기능 모듈은 주입한 상태 소유자에 직접 접근
 - 공통 실행: `js/core/routes.js`, `router.js`, `view-loader.js`, `auth.js`, `runtime.js`에서 주소·화면 생명주기·인증 관리. `application.js`가 상태·서비스·기능을 조립하고 `startup.js`, `project-context.js`, `analysis-workflow.js`가 초기 복원·프로젝트 전환·분석 작업을 소유
 - 공통 UI: `js/ui/`의 셸·모달·알림·페이징·인쇄. 공통 이벤트는 위임 방식으로 한 번 등록하고 해제 가능
-- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 요구사항 2개 화면은 `views/requirements/`와 `js/features/requirements/`, 주간보고서·회의록 6개 화면은 `views/posts/`와 `js/features/posts/`로 분리했습니다. 총 18개 화면과 5개 팝업을 검증한 뒤 앱을 실행합니다.
+- 일정 화면 6개: `views/schedule/` 정적 HTML과 `js/features/schedule/` 모델·컨트롤러·이벤트. 관리 화면은 `views/management/`와 `js/features/management/`로 분리했습니다. 요구사항 2개 화면은 `views/requirements/`와 `js/features/requirements/`, 주간보고서·회의록 6개 화면은 `views/posts/`와 `js/features/posts/`로 분리했습니다. 총 18개 화면과 6개 팝업을 검증한 뒤 앱을 실행합니다.
 - 스타일: `css/style.css`가 `css/common/` 5개와 `css/features/` 2개를 기존 선언 순서로 불러옵니다.
 - 공통 표시 함수: `js/ui/format.js`. 각 기능 모듈에서 직접 사용합니다.
 - 설정: `config/supabase.config.js`, `config/emailjs.config.js`, `config/mail-defaults.js` (기존 메일 기본값)
@@ -66,7 +66,7 @@ node --test tests/domain.test.mjs tests/services.test.mjs tests/core.test.mjs te
 <!-- PE-017: 삭제된 app.js 실행·미완료 단계라는 과거 설명을 최종 모듈 구조로 정정. -->
 배포할 때는 `index.html`, `js/main.js`, `js/domain/`, `js/core/`, `js/services/`, `js/ui/`, `js/features/`, `views/`, `css/`, `config/`를 포함한 검증된 파일 묶음을 함께 반영합니다. GitHub Pages의 `/wbs-gen/` 하위 경로에서도 상대 import 경로를 사용합니다.
 
-현재 18개 화면과 5개 팝업은 모두 정적 HTML과 기능 컨트롤러로 분리되어 있습니다. main과 application이 준비·조립하며, 삭제된 `app.js`를 실행하거나 기존 함수·상태를 운영 전역에 연결하지 않습니다. 초기 준비 실패 시 “다시 시도” 버튼을 제공합니다.
+현재 18개 화면과 6개 팝업은 모두 정적 HTML과 기능 컨트롤러로 분리되어 있습니다. main과 application이 준비·조립하며, 삭제된 `app.js`를 실행하거나 기존 함수·상태를 운영 전역에 연결하지 않습니다. 초기 준비 실패 시 “다시 시도” 버튼을 제공합니다.
 
 공통 `js/core/screen-controller.js`와 AbortSignal로 화면별 이벤트를 등록·해제합니다. 기능별 요청·타이머·파일 읽기와 편집기·첨부 수명은 각 기능 모듈이 관리하고, 앱 종료 시 공통 이벤트와 진행 요청도 정리합니다.
 

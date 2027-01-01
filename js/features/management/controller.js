@@ -7,7 +7,7 @@ import { createUploadScreen } from './upload.js';
 import { createMailScreen } from './mail.js';
 
 export const MANAGEMENT_VIEWS = Object.freeze({ 'p-projects': 'projects', 'p-members': 'members', 'p-upload': 'upload', 'p-mail': 'mail' });
-export const MANAGEMENT_FRAGMENTS = Object.freeze({ projSwitchOverlay: 'project-switch', mailBaselineOverlay: 'mail-baseline', mailPreviewOverlay: 'mail-preview' });
+export const MANAGEMENT_FRAGMENTS = Object.freeze({ projAddForm: 'project-form', projSwitchOverlay: 'project-switch', mailBaselineOverlay: 'mail-baseline', mailPreviewOverlay: 'mail-preview' });
 
 export function createManagementFeature({ document, window, state, services, domain, ui, actions }) {
   const ports = { browserDocument: document, window, state, services, domain, ui, actions };
@@ -24,19 +24,29 @@ export function createManagementFeature({ document, window, state, services, dom
     if (dialogs) return;
     dialogs = new AbortController();
     const signal = dialogs.signal;
-    bindFeatureEvents({ roots: [document.getElementById('projSwitchOverlay')], handlers: { ...projects, selectProject: actions.selectProject }, signal });
+    bindFeatureEvents({ roots: [document.getElementById('projSwitchOverlay'), document.getElementById('projAddForm')], handlers: { ...projects, selectProject: actions.selectProject }, signal });
     bindFeatureEvents({ roots: [document.getElementById('mailBaselineOverlay'), document.getElementById('mailPreviewOverlay')], handlers: mail, signal });
     document.addEventListener('keydown', event => {
+      // UI-17: 상위 확인창이 없는 동안 프로젝트 입력 팝업 안에서 Tab을 순환한다.
+      const form = document.getElementById('projAddForm');
+      if (event.key === 'Tab' && form.classList.contains('open') && !document.querySelector('.modal-backdrop.modal-top.open')) {
+        const fields = [...form.querySelectorAll('button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
+          .filter(node => node.getClientRects().length);
+        const first = fields[0], last = fields[fields.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !form.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && (document.activeElement === last || !form.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
+      }
       if (event.key !== 'Escape') return;
       if (document.getElementById('mailPreviewOverlay').classList.contains('open')) mail.closeMailPreviewModal();
       else if (document.getElementById('mailBaselineOverlay').classList.contains('open')) mail.closeMailBaselineModal();
+      else if (form.classList.contains('open')) projects.closeProjAddForm();
       else if (document.getElementById('projSwitchOverlay').classList.contains('open')) projects.closeProjSwitchModal();
     }, { signal });
   }
   function dispose() {
     dialogs?.abort(); dialogs = null;
     Object.values(controllers).forEach(controller => controller.unmount());
-    projects.closeProjSwitchModal(); mail.closeMailBaselineModal(); mail.closeMailPreviewModal();
+    projects.closeProjAddForm(); projects.closeProjSwitchModal(); mail.closeMailBaselineModal(); mail.closeMailPreviewModal();
   }
   function createController(pageId) { return controllers[pageId]; }
   function toggleSettingsPanel(panelId) {

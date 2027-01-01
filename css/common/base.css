@@ -745,25 +745,11 @@ select.form-control,
 .proj-filter-tabs { display: flex; gap: 8px; margin: 14px 0 12px; }
 .filter-row .proj-filter-tabs { margin: 0; }
 .proj-filter-tab.active { background: var(--primary-light); color: var(--primary-blue); border-color: var(--primary-line); }
-/* 프로젝트 추가·수정은 화면 안 인라인 패널(모달 아님) — 디자인 가이드 6.2.1·E9: 정보 입력·수정은 현재 화면의 작업영역에서 처리하고,
-   선택·검색·확인처럼 그 자리에서 끝나는 짧은 동작만 레이어 팝업으로 둔다(2026-12-31, 구성원 관리의 인라인 패널과 동일 패턴으로 통일) */
-.proj-add-form {
-  display: none;
-  flex-direction: column;
-  gap: var(--content-inner-gap);
-  padding: 16px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
-  background: #fff;
-}
-.proj-add-form.open { display: flex; }
-.proj-add-form h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
+/* UI-17: 프로젝트 추가·수정은 독립 레이어 팝업. 입력 표는 UI-16 공통 규격을 사용한다. */
+.project-form-dialog { max-width: 720px; }
+.project-form-dialog .form-table { flex-shrink: 0; }
 .proj-form-grid { min-width: 0; }
-.pf-group { display: flex; flex-direction: column; gap: 6px; }
-.proj-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
-/* 프로젝트 수정 화면 안의 상태 표시·전환(활성화/비활성화는 목록이 아닌 여기서 처리, 2026-12-31) */
-.proj-form-status { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
-.proj-form-status[hidden] { display: none; }
+.pf-group { min-width: 0; }
 /* 프로젝트 목록 표의 "관리" 칸 — 수정·삭제만 제공(프로젝트 선택은 상단 "프로젝트 전환"에서, 2026-12-31) */
 .proj-table-actions { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .proj-table-actions .btn-row + .btn-row { margin-left: 0; }

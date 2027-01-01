@@ -2,7 +2,7 @@
 import { createFeatureLifetime } from '../../core/feature-lifetime.js';
 import { createFeatureDom, bindFeatureEvents } from '../../ui/feature-dom.js';
 export function createProjectsScreen({ browserDocument, window, state, services, domain, ui, actions }) {
-  const roots = ["p-projects", "projSwitchOverlay"] .map(id => browserDocument.getElementById(id));
+  const roots = ["p-projects", "projSwitchOverlay", "projAddForm"] .map(id => browserDocument.getElementById(id));
   const document = createFeatureDom({ document: browserDocument, roots, sharedIds: ["saveBar"] });
   const lifetime = createFeatureLifetime({ state, scope: 'management-projects', timers: window });
   const WbsState = state, WbsServices = services, WbsDomain = domain, WbsRuntime = ui;
@@ -13,6 +13,7 @@ export function createProjectsScreen({ browserDocument, window, state, services,
   let _projDateFrom = '';
   let _projDateTo = '';
   let _projFormEditData = null;
+  let _projFormReturnFocus = null;
   const confirmDialog = (...args) => actions.confirmDialog(...args);
   const esc = (...args) => actions.esc(...args);
   const fmtDot = (...args) => actions.fmtDot(...args);
@@ -108,6 +109,9 @@ function renderProjectsPage() {
 }
 
 function openProjAddForm(editData) {
+  // UI-17: 목록 높이를 바꾸지 않는 별도 레이어에서 추가·수정을 처리한다.
+  const panel = document.getElementById('projAddForm');
+  if (!panel.classList.contains('open')) _projFormReturnFocus = browserDocument.activeElement;
   _projFormEditData = editData || null;
   document.getElementById('projAddFormTitle').textContent = editData ? '프로젝트 수정' : '새 프로젝트 추가';
   document.getElementById('pfEditId').value = editData ? editData.id : '';
@@ -126,15 +130,17 @@ function openProjAddForm(editData) {
   } else {
     statusRow.hidden = true;
   }
-  const panel = document.getElementById('projAddForm');
-  panel.classList.add('open');
-  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  setModalOpen(panel, true);
   lifetime.later(() => { if (document.getElementById('projAddForm').classList.contains('open')) document.getElementById('pfName').focus(); }, 50);
 }
 
 function closeProjAddForm() {
   _projFormEditData = null;
-  document.getElementById('projAddForm').classList.remove('open');
+  const panel = document.getElementById('projAddForm');
+  const restore = panel.classList.contains('open');
+  setModalOpen(panel, false);
+  if (restore && _projFormReturnFocus?.isConnected && _projFormReturnFocus.getClientRects().length) _projFormReturnFocus.focus();
+  _projFormReturnFocus = null;
 }
 
 async function onProjFormToggleStatus() {
