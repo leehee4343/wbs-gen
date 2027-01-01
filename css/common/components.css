@@ -227,3 +227,48 @@
   .data-table { font-size: 10.5px; }
   .data-table :is(th, td) { word-break: keep-all; }
 }
+
+/* UI-16: 모든 입력·수정 폼은 항목명 | 입력 영역의 한 행 한 항목 표를 공유한다. */
+.form-table {
+  display: flex; flex-direction: column; gap: 0;
+  border: 1px solid #dfe6ee; border-radius: var(--radius-md);
+  overflow: hidden; background: var(--bg-white); min-width: 0;
+}
+.form-table > .form-row {
+  display: grid; grid-template-columns: 180px minmax(0, 1fr);
+  align-items: stretch; gap: 0; padding: 0; margin: 0;
+  border: 0; border-top: 1px solid #dfe6ee; min-width: 0;
+}
+.form-table > .form-row:first-child { border-top: 0; }
+.form-table > .form-row[hidden] { display: none; }
+.form-table .form-row > .form-row-label {
+  display: block; margin: 0; padding: 18px 14px; min-width: 0;
+  background: var(--bg-subtle); border-right: 1px solid #dfe6ee;
+  font-size: 13px; font-weight: 400; line-height: 22px;
+  color: var(--text-main); white-space: normal; overflow-wrap: anywhere;
+}
+.form-table .form-row-value {
+  display: block; min-width: 0; padding: 10px 14px;
+  background: var(--bg-white); overflow-wrap: anywhere;
+}
+.form-row-value > :is(input:not([type="hidden"]), select, textarea) { width: 100%; max-width: 100%; }
+.form-row-value > :is(input[type="date"], input[type="number"], .form-control-short) { max-width: 240px; }
+.form-row-value > .form-hint { display: block; margin-top: 6px; }
+.form-table .form-row-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.form-row-value .post-attach-dropzone { margin-bottom: 0; }
+.form-row-value .post-attach-edit-list { margin-top: 10px; }
+.form-row-value .upload-zone { margin: 0; }
+.form-row-value .mail-body-heading { margin-bottom: 10px; }
+.form-row-value .ql-toolbar.ql-snow { border-radius: var(--control-radius) var(--control-radius) 0 0; }
+.mail-body-row .form-row-value .ql-toolbar.ql-snow + .mail-editor { margin-top: 0; }
+.form-row-value .post-edit-body-editor.ql-container { border-top: 0; border-radius: 0 0 var(--control-radius) var(--control-radius); }
+.form-table .auth-password-wrap { width: 100%; }
+.form-table .auth-password-wrap input { min-width: 0; width: 100%; }
+@media (max-width: 760px) {
+  .form-table > .form-row { grid-template-columns: 120px minmax(0, 1fr); }
+  .form-table .form-row > .form-row-label { padding: 14px 10px; }
+  .form-table .form-row-value { padding: 10px; }
+  .form-row-value .post-attach-dropzone { padding: 12px 8px; }
+}
+/* Quill 기본 height:100%가 툴바 높이를 더해 다음 입력 행을 덮지 않게 한다(UI-16). */
+.form-row-value :is(.post-edit-body-editor, .mail-editor).ql-container { height: auto; }

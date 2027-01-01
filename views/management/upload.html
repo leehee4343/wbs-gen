@@ -24,6 +24,9 @@
             </div>
           </div>
 
+          <div class="form-table"><div class="form-row">
+            <span class="form-row-label" id="wbsFileLabel">WBS 엑셀 파일</span>
+            <div class="form-row-value" role="group" aria-labelledby="wbsFileLabel">
           <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="WBS 엑셀 파일 선택">
             <input type="file" id="fileInput" accept=".xlsx,.xls">
             <span class="uz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-5 5M12 4l5 5" /><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" /></svg></span>
@@ -31,6 +34,8 @@
             <div class="uz-sub">상세일정계획_WBS_*.xlsx · "WBS(계획)" 시트의 TASK·일정·진척율 구조를 그대로 인식합니다</div>
           </div>
 
+            </div>
+          </div></div>
           <div class="upload-status" id="uploadStatus" role="status"></div>
 
           <div class="save-bar notice-box" id="saveBar">
@@ -82,14 +87,12 @@
                 <p class="notice-note">배포 설정(<code>config/supabase.config.js</code>)이 있으면 자동으로 연동되며, 여기에서 입력한 값은 이 브라우저에만 저장되고 배포 설정보다 우선 적용됩니다.</p>
               </div>
             </div>
-            <div class="ejs-fields cols-1">
-              <div class="ejs-field">
-                <label for="sbUrl">Supabase Project API URL</label>
-                <input type="text" id="sbUrl" placeholder="https://xyz.supabase.co">
+            <div class="ejs-fields cols-1 form-table">
+              <div class="ejs-field form-row"><label class="form-row-label" for="sbUrl">Supabase Project API URL</label>
+                <div class="form-row-value"><input type="text" id="sbUrl" placeholder="https://xyz.supabase.co"></div>
               </div>
-              <div class="ejs-field">
-                <label for="sbKey">Supabase Project API Anon Key</label>
-                <input type="text" id="sbKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+              <div class="ejs-field form-row"><label class="form-row-label" for="sbKey">Supabase Project API Anon Key</label>
+                <div class="form-row-value"><input type="text" id="sbKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></div>
               </div>
             </div>
             <div class="ejs-field-actions">

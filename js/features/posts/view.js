@@ -185,17 +185,21 @@ function renderPostForm(type, row) {
   const crumb = postEl(type, 'FormCrumb'); if (crumb) crumb.textContent = isAdd ? '작성' : '수정';
   box.innerHTML = `
     <h2 class="post-detail-title">${isAdd ? (model.POST_BOARD_LABEL[type] + ' 작성') : (model.POST_BOARD_LABEL[type] + ' 수정')}</h2>
-    <div class="post-form-field">
-      <label class="post-form-label" for="post${postCap(type)}FormTitle">제목<span class="required">*</span></label>
-      <input class="form-control" id="post${postCap(type)}FormTitle" value="${esc(isAdd ? '' : row.title)}" placeholder="제목을 입력하세요">
+    <div class="form-table">
+    <div class="post-form-field form-row">
+      <label class="post-form-label form-row-label" for="post${postCap(type)}FormTitle">제목<span class="required">*</span></label>
+      <div class="form-row-value"><input class="form-control" id="post${postCap(type)}FormTitle" value="${esc(isAdd ? '' : row.title)}" placeholder="제목을 입력하세요"></div>
     </div>
-    <div class="post-form-field">
-      <label class="post-form-label">내용</label>
-      <div class="post-edit-body-editor" id="post${postCap(type)}FormBody"></div>
+    <div class="post-form-field form-row">
+      <span class="form-row-label" id="post${postCap(type)}BodyLabel">내용</span>
+      <div class="form-row-value">
+        <div class="post-edit-body-editor" id="post${postCap(type)}FormBody" aria-labelledby="post${postCap(type)}BodyLabel"></div>
+      </div>
     </div>
-    <div class="post-attach-section">
-      <div class="post-attach-title">첨부파일</div>
-      <div id="post${postCap(type)}AttachBox"></div>
+    <div class="form-row">
+      <span class="form-row-label" id="post${postCap(type)}AttachLabel">첨부파일</span>
+      <div class="form-row-value" id="post${postCap(type)}AttachBox" role="group" aria-labelledby="post${postCap(type)}AttachLabel"></div>
+    </div>
     </div>
     <div class="post-edit-actions">
       <button class="btn btn-secondary" type="button" data-feature-action="cancelPostForm" data-feature-args="[&quot;${type}&quot;]">취소</button>

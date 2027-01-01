@@ -758,7 +758,7 @@ select.form-control,
 }
 .proj-add-form.open { display: flex; }
 .proj-add-form h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-title); }
-.proj-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+.proj-form-grid { min-width: 0; }
 .pf-group { display: flex; flex-direction: column; gap: 6px; }
 .proj-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* 프로젝트 수정 화면 안의 상태 표시·전환(활성화/비활성화는 목록이 아닌 여기서 처리, 2026-12-31) */

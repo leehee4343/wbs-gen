@@ -369,25 +369,27 @@ function renderReqDetailForm(row) {
   const codeLocked = !isAdd && !isExtra;
   const v = isAdd ? reqBlankForm() : row;
   el.innerHTML = `
-    <div class="req-field-list">
-      <div class="req-field">
-        <span class="req-field-label">고유번호 · 분류</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input class="form-control" id="reqFormCode" value="${esc(v.code)}" ${codeLocked ? 'readonly' : ''} style="max-width:160px;" placeholder="EXR-001">
-          <input class="form-control" id="reqFormCategory" value="${esc(v.category)}" ${isAdd ? 'readonly' : ''} style="flex:1;min-width:140px;" placeholder="요구사항 분류">
+    <div class="req-field-list form-table">
+      <div class="req-field form-row">
+        <label class="form-row-label" for="reqFormCode">고유번호</label>
+        <div class="form-row-value">
+          <input class="form-control form-control-short" id="reqFormCode" value="${esc(v.code)}" ${codeLocked ? 'readonly' : ''} placeholder="EXR-001">
+          ${codeLocked ? '<span class="form-hint">원본 요구사항의 고유번호는 바꿀 수 없습니다.</span>' : ''}
         </div>
-        ${codeLocked ? '<span class="form-hint">원본 요구사항의 고유번호는 바꿀 수 없습니다.</span>' : ''}
-        ${isAdd ? '<span class="form-hint">새 요구사항의 분류는 \'추가 요구사항\'으로 고정됩니다.</span>' : ''}
       </div>
-      <div class="req-field">
-        <span class="req-field-label">요구사항 명칭</span>
-        <input class="form-control" id="reqFormTitle" value="${esc(v.title)}" placeholder="요구사항 명칭을 입력하세요">
+      <div class="req-field form-row">
+        <label class="form-row-label" for="reqFormCategory">분류</label>
+        <div class="form-row-value">
+          <input class="form-control" id="reqFormCategory" value="${esc(v.category)}" ${isAdd ? 'readonly' : ''} placeholder="요구사항 분류">
+          ${isAdd ? '<span class="form-hint">새 요구사항의 분류는 \'추가 요구사항\'으로 고정됩니다.</span>' : ''}
+        </div>
       </div>
-      <div class="req-field"><span class="req-field-label">요구사항 정의</span><textarea class="form-control" id="reqFormDefinition">${esc(v.definition)}</textarea></div>
-      <div class="req-field"><span class="req-field-label">세부내용</span><textarea class="form-control" id="reqFormDetails">${esc(v.details)}</textarea></div>
-      <div class="req-field"><span class="req-field-label">수행방안</span><textarea class="form-control" id="reqFormApproach">${esc(v.approach)}</textarea></div>
-      <div class="req-field"><span class="req-field-label">변경내역</span><textarea class="form-control" id="reqFormChangeNote">${esc(v.change_note)}</textarea></div>
-      <div class="req-field"><span class="req-field-label">변경근거</span><textarea class="form-control" id="reqFormChangeBasis">${esc(v.change_basis)}</textarea></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormTitle">요구사항 명칭</label><div class="form-row-value"><input class="form-control" id="reqFormTitle" value="${esc(v.title)}" placeholder="요구사항 명칭을 입력하세요"></div></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormDefinition">요구사항 정의</label><div class="form-row-value"><textarea class="form-control" id="reqFormDefinition">${esc(v.definition)}</textarea></div></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormDetails">세부내용</label><div class="form-row-value"><textarea class="form-control" id="reqFormDetails">${esc(v.details)}</textarea></div></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormApproach">수행방안</label><div class="form-row-value"><textarea class="form-control" id="reqFormApproach">${esc(v.approach)}</textarea></div></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormChangeNote">변경내역</label><div class="form-row-value"><textarea class="form-control" id="reqFormChangeNote">${esc(v.change_note)}</textarea></div></div>
+      <div class="req-field form-row"><label class="form-row-label" for="reqFormChangeBasis">변경근거</label><div class="form-row-value"><textarea class="form-control" id="reqFormChangeBasis">${esc(v.change_basis)}</textarea></div></div>
     </div>
     <div class="req-edit-actions">
       <button class="btn btn-critical-primary" type="button" data-feature-action="saveReqForm" data-feature-args="[${isAdd ? 'null' : row.id}]">저장</button>

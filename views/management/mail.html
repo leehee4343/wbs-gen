@@ -39,27 +39,22 @@
                   </ul>
                 </div>
               </div>
-              <div class="ejs-fields">
-                <div class="ejs-field">
-                  <label for="ejsPublicKey">Public Key<span class="required">*</span></label>
-                  <input type="text" id="ejsPublicKey" placeholder="예) user_xxxxxxxxxxxxxx">
-                </div>
-                <div class="ejs-field">
-                  <label for="ejsServiceId">Service ID<span class="required">*</span></label>
-                  <input type="text" id="ejsServiceId" placeholder="예) service_xxxxxxx">
-                </div>
-                <div class="ejs-field">
-                  <label for="ejsTemplateId">Template ID<span class="required">*</span></label>
-                  <input type="text" id="ejsTemplateId" placeholder="예) template_xxxxxxx">
-                </div>
-                <div class="ejs-field row-start">
-                  <label for="ejsFromName">발신 표시명 <span class="optional">(선택)</span></label>
-                  <input type="text" id="ejsFromName" placeholder="예) 프로젝트 일정관리">
-                </div>
-                <div class="ejs-field">
-                  <label for="ejsReplyTo">회신 이메일 <span class="optional">(선택)</span></label>
-                  <input type="email" id="ejsReplyTo" placeholder="예) pm@example.com">
-                </div>
+              <div class="ejs-fields form-table">
+                <div class="ejs-field form-row"><label class="form-row-label" for="ejsPublicKey">Public Key<span class="required">*</span></label>
+                <div class="form-row-value"><input type="text" id="ejsPublicKey" placeholder="예) user_xxxxxxxxxxxxxx"></div>
+              </div>
+                <div class="ejs-field form-row"><label class="form-row-label" for="ejsServiceId">Service ID<span class="required">*</span></label>
+                <div class="form-row-value"><input type="text" id="ejsServiceId" placeholder="예) service_xxxxxxx"></div>
+              </div>
+                <div class="ejs-field form-row"><label class="form-row-label" for="ejsTemplateId">Template ID<span class="required">*</span></label>
+                <div class="form-row-value"><input type="text" id="ejsTemplateId" placeholder="예) template_xxxxxxx"></div>
+              </div>
+                <div class="ejs-field row-start form-row"><label class="form-row-label" for="ejsFromName">발신 표시명 <span class="optional">(선택)</span></label>
+                <div class="form-row-value"><input type="text" id="ejsFromName" placeholder="예) 프로젝트 일정관리"></div>
+              </div>
+                <div class="ejs-field form-row"><label class="form-row-label" for="ejsReplyTo">회신 이메일 <span class="optional">(선택)</span></label>
+                <div class="form-row-value"><input type="email" id="ejsReplyTo" placeholder="예) pm@example.com"></div>
+              </div>
               </div>
               <p class="ejs-source-note" id="ejsSourceNote"></p>
               <div class="ejs-field-actions">
@@ -69,32 +64,40 @@
             </div>
           </div>
 
-          <div class="mail-form">
-            <div class="mail-row">
-              <label>보내는 사람</label>
+          <div class="mail-form form-table">
+            <div class="mail-row form-row">
+              <span class="form-row-label" id="mailFromLabel">보내는 사람</span>
+              <div class="form-row-value">
               <div class="mail-from-box">
                 <span id="mailFromName" hidden></span>
                 <span class="mail-from-addr" id="mailFromAddr">EmailJS 연결 계정</span>
               </div>
+              </div>
             </div>
-            <div class="mail-row">
-              <label>받는 사람<span class="required">*</span></label>
-              <div class="mail-chip-wrap" id="mailToChips"></div>
+            <div class="mail-row form-row">
+              <span class="form-row-label" id="mailToLabel">받는 사람<span class="required">*</span></span>
+              <div class="form-row-value">
+              <div class="mail-chip-wrap" id="mailToChips" role="group" aria-labelledby="mailToLabel"></div>
+              </div>
             </div>
-            <div class="mail-row">
-              <label>참조</label>
-              <div class="mail-chip-wrap" id="mailCcChips"></div>
+            <div class="mail-row form-row">
+              <span class="form-row-label" id="mailCcLabel">참조</span>
+              <div class="form-row-value">
+              <div class="mail-chip-wrap" id="mailCcChips" role="group" aria-labelledby="mailCcLabel"></div>
+              </div>
             </div>
-            <div class="mail-row">
-              <label for="mailSubject">제목<span class="required">*</span></label>
-              <input class="mail-input" type="text" id="mailSubject" placeholder="메일 제목을 입력해 주세요">
+            <div class="mail-row form-row">
+              <label class="form-row-label" for="mailSubject">제목<span class="required">*</span></label>
+              <div class="form-row-value"><input class="mail-input" type="text" id="mailSubject" placeholder="메일 제목을 입력해 주세요"></div>
             </div>
-            <div class="mail-row mail-body-row">
+            <div class="mail-row mail-body-row form-row">
+              <span class="form-row-label" id="mailBodyLabel">내용<span class="required">*</span></span>
+              <div class="form-row-value">
               <div class="mail-body-heading">
-                <label>내용<span class="required">*</span></label>
                 <button class="btn btn-secondary" type="button" data-management-action="openMailBaselineModal">기준일별로 메일 제목/내용 불러오기</button>
               </div>
-              <div class="mail-editor" id="mailBody"></div>
+              <div class="mail-editor" id="mailBody" aria-labelledby="mailBodyLabel"></div>
+              </div>
             </div>
           </div>
 
